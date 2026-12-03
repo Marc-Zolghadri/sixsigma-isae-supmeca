@@ -1,0 +1,139 @@
+// SixSigma ISAE-Supmeca - JMP 19 Student
+// Test de Mood (medianes) : deux groupes independants ou davantage.
+// Calcule le test de Pearson sur un tableau 2 x k :
+//      mesure <= mediane globale | mesure > mediane globale.
+// Les observations egales a la mediane sont classees avec celles du dessous.
+// Attention : JMP Median Test emploie des scores de rangs pour gerer les ex aequo ;
+// les p-values peuvent differer en presence d'ex aequo a la mediane.
+// p-value asymptotique : ne pas utiliser si les effectifs attendus sont trop faibles.
+// Modifier au besoin alpha, mesure, groupe ci-dessous.
+// Non execute dans JMP 19 Student : tester avant diffusion en cours.
+
+Names Default To Here( 1 );
+dt = Current Data Table();
+alpha = 0.05;
+mesure = "time";
+groupe = "groups";
+
+If( Is Empty( dt ), Throw( "Ouvrir d'abord une table de donnees JMP." ) );
+If( alpha <= 0 | alpha >= 1, Throw( "alpha doit etre strictement entre 0 et 1." ) );
+
+// Collecte des couples valides dans le format long.
+valeurs = {};
+groupes = {};
+noms = {};
+effectifs = {};
+For( i = 1, i <= N Rows( dt ), i++,
+    x = Column( dt, mesure )[i];
+    g = Column( dt, groupe )[i];
+    If( !Is Missing( x ) & !Is Missing( g ),
+        etiquette = Char( g );
+        position = Contains( noms, etiquette );
+        If( position == 0,
+            Insert Into( noms, etiquette );
+            Insert Into( effectifs, 0 );
+            position = N Items( noms );
+        );
+        Insert Into( valeurs, x );
+        Insert Into( groupes, position );
+        effectifs[position] = effectifs[position] + 1;
+    );
+);
+
+k = N Items( noms );
+n = N Items( valeurs );
+If( k < 2, Throw( "Il faut au moins deux groupes independants." ) );
+If( n <= k, Throw( "Nombre d'observations insuffisant." ) );
+For( j = 1, j <= k, j++,
+    If( effectifs[j] < 2,
+        Throw( "Au moins deux observations valides par groupe : " || noms[j] )
+    )
+);
+
+// Mediane globale calculee a partir des observations valides uniquement.
+tries = Sort Ascending( valeurs );
+If( Mod( n, 2 ) == 1,
+    medianeGlobale = tries[(n + 1) / 2];
+,
+    medianeGlobale = (tries[n / 2] + tries[n / 2 + 1]) / 2;
+);
+
+// Tableau de contingence par groupe.
+nbDessousOuEgal = {};
+nbDessus = {};
+nbEgaux = 0;
+For( j = 1, j <= k, j++,
+    Insert Into( nbDessousOuEgal, 0 );
+    Insert Into( nbDessus, 0 );
+);
+For( i = 1, i <= n, i++,
+    j = groupes[i];
+    If( valeurs[i] > medianeGlobale,
+        nbDessus[j] = nbDessus[j] + 1;
+    ,
+        nbDessousOuEgal[j] = nbDessousOuEgal[j] + 1;
+    );
+    If( valeurs[i] == medianeGlobale, nbEgaux++ );
+);
+
+totalDessus = 0;
+For( j = 1, j <= k, j++, totalDessus = totalDessus + nbDessus[j] );
+totalDessousOuEgal = n - totalDessus;
+If( totalDessus == 0 | totalDessousOuEgal == 0,
+    Throw( "Une ligne du tableau 2 x k est vide : test non calculable." )
+);
+
+// Khi-deux de Pearson, ddl = k - 1.
+chi2 = 0;
+minimumAttendu = n;
+nbCasesAttenduSous5 = 0;
+resume = "Groupe | <= mediane | > mediane | total\!N";
+For( j = 1, j <= k, j++,
+    attenduBas = effectifs[j] * totalDessousOuEgal / n;
+    attenduHaut = effectifs[j] * totalDessus / n;
+    minimumAttendu = Min( minimumAttendu, attenduBas, attenduHaut );
+    If( attenduBas < 5, nbCasesAttenduSous5++ );
+    If( attenduHaut < 5, nbCasesAttenduSous5++ );
+    chi2 = chi2 + (nbDessousOuEgal[j] - attenduBas)^2 / attenduBas;
+    chi2 = chi2 + (nbDessus[j] - attenduHaut)^2 / attenduHaut;
+    resume = resume || noms[j] || " | " || Char( nbDessousOuEgal[j] ) ||
+      " | " || Char( nbDessus[j] ) || " | " || Char( effectifs[j] ) || "\!N";
+);
+
+ddl = k - 1;
+pValue = Max( 0, Min( 1, 1 - ChiSquare Distribution( chi2, ddl ) ) );
+
+If( nbCasesAttenduSous5 > 0,
+    decision = "DECISION SUSPENDUE : approximation du khi-deux peu fiable.";
+    conclusion = "Au moins une case du tableau a un effectif attendu inferieur a 5. Utiliser une methode exacte ou par permutation.";
+,
+    If( pValue <= alpha,
+        decision = "H0 rejetee";
+        conclusion = "Difference statistiquement significative entre les groupes, compatible avec des medianes differentes.";
+    ,
+        decision = "H0 non rejetee";
+        conclusion = "Aucune difference significative mise en evidence. L'egalite des medianes n'est pas demontree.";
+    );
+);
+
+New Window( "Test de Mood : comparaison des medianes",
+    V List Box(
+        Text Box( "TEST DE MOOD : " || Char( k ) || " GROUPES INDEPENDANTS" ),
+        Text Box( "H0 : les populations ont la meme mediane." ),
+        Text Box( "H1 : au moins une population a une mediane differente." ),
+        Text Box( "N = " || Char( n ) || " ; groupes = " || Char( k ) ),
+        Text Box( "Mediane globale = " || Char( Round( medianeGlobale, 0.000001 ) ) ),
+        Text Box( "Regle pour les egalites : mesure = mediane globale classee dans <= mediane." ),
+        Text Box( "Nombre de mesures egales a la mediane globale = " || Char( nbEgaux ) ),
+        Text Box( resume ),
+        Text Box( "Chi2 de Pearson = " || Char( Round( chi2, 0.000001 ) ) || " ; ddl = " || Char( ddl ) ),
+        Text Box( "p-value asymptotique = " || Char( Round( pValue, 0.0000001 ) ) || " ; alpha = " || Char( alpha ) ),
+        Text Box( "Effectif attendu minimum = " || Char( Round( minimumAttendu, 0.001 ) ) ),
+        Text Box( "Nombre de cases avec effectif attendu < 5 : " || Char( nbCasesAttenduSous5 ) ),
+        Text Box( "DECISION : " || decision ),
+        Text Box( "Conclusion : " || conclusion ),
+        Text Box( "Conditions : groupes independants, observations independantes, mesure quantitative ou ordinale." ),
+        Text Box( "Pour interpreter l'ecart uniquement comme un ecart de medianes, examiner aussi la forme des distributions." ),
+        Text Box( "NOTE : l'option Median Test de JMP peut donner une autre p-value en presence d'ex aequo a la mediane." )
+    )
+);

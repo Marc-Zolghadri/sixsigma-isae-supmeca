@@ -1,0 +1,155 @@
+// SixSigma ISAE-Supmeca - JMP 19 Student
+// Wilcoxon-Mann-Whitney (2 groupes) / Kruskal-Wallis (3 groupes ou plus)
+// Test sur groupes INDEPENDANTS, donnees numeriques (format long).
+// Script pedagogique : p-values asymptotiques, correction des ex aequo.
+// A modifier : alpha, mesure, groupe.
+// Non execute dans JMP 19 Student : valider sur un jeu de donnees connu.
+
+Names Default To Here( 1 );
+dt = Current Data Table();
+alpha = 0.05;
+mesure = "Mesure";
+groupe = "Groupe";
+
+If( Is Empty( dt ), Throw( "Ouvrir d'abord une table JMP." ) );
+If( alpha <= 0 | alpha >= 1, Throw( "alpha doit etre entre 0 et 1." ) );
+
+// Collecte des couples (mesure, groupe) valides.
+valeurs = {};
+groupes = {};
+noms = {};
+effectifs = {};
+For( i = 1, i <= N Rows( dt ), i++,
+    x = Column( dt, mesure )[i];
+    g = Column( dt, groupe )[i];
+    If( !Is Missing( x ) & !Is Missing( g ),
+        etiquette = Char( g );
+        position = Contains( noms, etiquette );
+        If( position == 0,
+            Insert Into( noms, etiquette );
+            Insert Into( effectifs, 0 );
+            position = N Items( noms );
+        );
+        Insert Into( valeurs, x );
+        Insert Into( groupes, position );
+        effectifs[position] = effectifs[position] + 1;
+    );
+);
+
+k = N Items( noms );
+n = N Items( valeurs );
+If( k < 2, Throw( "Au moins deux groupes independants sont necessaires." ) );
+If( n <= k, Throw( "Pas assez d'observations pour le test." ) );
+// L'algorithme de classement est volontairement explicite (O(n^2)).
+If( n > 2000, Throw( "Limite pedagogique : 2000 observations. Utiliser Analyse > Ajuster Y en fonction de X pour davantage de donnees." ) );
+For( j = 1, j <= k, j++,
+    If( effectifs[j] < 2,
+        Throw( "Au moins deux observations valides par groupe (" || noms[j] || ")." )
+    )
+);
+
+// Attribution des rangs moyens : rang(x) = 1 + n(<x) + (n(=x)-1)/2.
+// Calcul egalement du terme de correction des ex aequo : somme(t^3 - t).
+sommesRangs = {};
+For( j = 1, j <= k, j++, Insert Into( sommesRangs, 0 ) );
+correctionExAequo = 0;
+nbExAequo = 0;
+For( i = 1, i <= n, i++,
+    inferieurs = 0;
+    egaux = 0;
+    dejaTraite = 0;
+    For( h = 1, h <= n, h++,
+        If( valeurs[h] < valeurs[i], inferieurs++ );
+        If( valeurs[h] == valeurs[i], egaux++ );
+    );
+    rangMoyen = 1 + inferieurs + (egaux - 1) / 2;
+    j = groupes[i];
+    sommesRangs[j] = sommesRangs[j] + rangMoyen;
+    If( egaux > 1,
+        For( h = 1, h < i, h++,
+            If( valeurs[h] == valeurs[i], dejaTraite = 1 )
+        );
+        If( dejaTraite == 0,
+            correctionExAequo = correctionExAequo + egaux^3 - egaux;
+            nbExAequo++;
+        );
+    );
+);
+
+facteurCorrection = 1 - correctionExAequo / (n^3 - n);
+If( facteurCorrection <= 0,
+    Throw( "Toutes les valeurs sont egales : test non calculable." )
+);
+
+resume = "";
+For( j = 1, j <= k, j++,
+    resume = resume || noms[j] || " : n=" || Char( effectifs[j] ) ||
+      ", somme des rangs=" || Char( Round( sommesRangs[j], 0.0001 ) ) || "\!N";
+);
+
+If( k == 2,
+    // Test de Wilcoxon-Mann-Whitney : approximation normale bilaterale.
+    // Correction de continuite de 0,5 et correction des ex aequo.
+    n1 = effectifs[1];
+    n2 = effectifs[2];
+    u1 = sommesRangs[1] - n1 * (n1 + 1) / 2;
+    attendu = n1 * n2 / 2;
+    varianceU = n1 * n2 / 12 * (n + 1 - correctionExAequo / (n * (n - 1)));
+    If( varianceU <= 0, Throw( "Variance des rangs nulle." ) );
+    ecart = Max( 0, Abs( u1 - attendu ) - 0.5 );
+    z = ecart / Sqrt( varianceU );
+    pValue = 2 * (1 - Normal Distribution( z ));
+    nomTest = "Wilcoxon-Mann-Whitney : deux groupes independants";
+    details = "U (premier groupe) = " || Char( Round( u1, 0.0001 ) ) ||
+      " ; |Z| (corrige) = " || Char( Round( z, 0.00001 ) );
+    methode = "p-value bilaterale approximative (loi normale), avec correction de continuite et des ex aequo.";
+,
+    // Kruskal-Wallis : approximation du khi-deux a k-1 degres de liberte.
+    hStat = 0;
+    For( j = 1, j <= k, j++,
+        hStat = hStat + sommesRangs[j]^2 / effectifs[j]
+    );
+    hStat = (12 / (n * (n + 1)) * hStat - 3 * (n + 1)) / facteurCorrection;
+    If( hStat < 0 & Abs( hStat ) < 1e-8, hStat = 0 );
+    hStat = Max( 0, hStat );
+    pValue = 1 - ChiSquare Distribution( hStat, k - 1 );
+    nomTest = "Kruskal-Wallis : " || Char( k ) || " groupes independants";
+    details = "H = " || Char( Round( hStat, 0.00001 ) ) ||
+      " ; ddl = " || Char( k - 1 );
+    methode = "p-value approximative (khi-deux), avec correction des ex aequo.";
+);
+pValue = Max( 0, Min( 1, pValue ) );
+
+If( pValue <= alpha,
+    decision = "H0 rejetee";
+    conclusion = "Les distributions ne peuvent pas etre considerees comme identiques au seuil choisi.";
+    suite = If( k > 2,
+        "Identifier les groupes differents par des comparaisons post-hoc avec correction de multiplicite (ex. Dunn).",
+        "Le test met en evidence une difference entre les deux groupes."
+    );
+,
+    decision = "H0 non rejetee";
+    conclusion = "Aucune difference de distribution n'est mise en evidence au seuil choisi.";
+    suite = "Ne pas conclure que les distributions sont identiques.";
+);
+
+New Window( "Wilcoxon / Kruskal-Wallis : decision statistique",
+    V List Box(
+        Text Box( nomTest ),
+        Text Box( "H0 : les groupes ont la meme distribution." ),
+        Text Box( "H1 : au moins un groupe differe." ),
+        Text Box( "Si les distributions ont la meme forme, l'analyse peut s'interpreter en termes de position." ),
+        Text Box( "N = " || Char( n ) || " ; groupes = " || Char( k ) ),
+        Text Box( resume ),
+        Text Box( details ),
+        Text Box( "p-value = " || Char( Round( pValue, 0.0000001 ) ) ||
+          " ; alpha = " || Char( alpha ) ),
+        Text Box( "DECISION : " || decision ),
+        Text Box( "Conclusion : " || conclusion ),
+        Text Box( suite ),
+        Text Box( methode ),
+        Text Box( "Ex aequo (valeurs distinctes repetees) : " || Char( nbExAequo ) ),
+        Text Box( "Conditions : observations independantes, groupes independants, variable de mesure au moins ordinale." ),
+        Text Box( "Petits echantillons : demander un test exact dans JMP si disponible ; la p-value ici est approximative." )
+    )
+);

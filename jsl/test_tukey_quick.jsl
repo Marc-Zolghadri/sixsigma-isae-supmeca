@@ -1,0 +1,165 @@
+// SixSigma ISAE-Supmeca - JMP 19 Student
+// Tukey's Quick Test (Tukey-Duckworth), deux echantillons independants.
+// ATTENTION : ne pas confondre avec Tukey HSD (post-ANOVA) !
+// Format long : une colonne numerique "Mesure", une colonne "Groupe"
+// avec exactement deux modalites. Adapter les noms ci-dessous.
+// Test bilateral exact, pour observations continues SANS ex aequo.
+// Sous H0 : distributions identiques ; sous une hypothese de decalage
+// de forme identique, la decision se rapporte a la position / mediane.
+// Script NON execute dans JMP 19 Student : validation locale requise.
+Names Default To Here( 1 );
+dt = Current Data Table();
+alpha = 0.05;
+mesure = "Mesure";
+groupe = "Groupe";
+maxNExact = 300; // garde-fou de temps de calcul pour cette implementation
+
+If( Is Empty( dt ), Throw( "Ouvrir d'abord une table JMP." ) );
+If( alpha <= 0 | alpha >= 1, Throw( "alpha doit etre entre 0 et 1." ) );
+
+labels = {};
+valeurs1 = {};
+valeurs2 = {};
+tous = {};
+For( i = 1, i <= N Rows( dt ), i++,
+    x = Column( dt, mesure )[i];
+    gBrut = Column( dt, groupe )[i];
+    If( !Is Missing( x ) & !Is Missing( gBrut ),
+        g = Char( gBrut );
+        pos = Contains( labels, g );
+        If( pos == 0,
+            Insert Into( labels, g );
+            pos = N Items( labels );
+        );
+        If( pos > 2, Throw( "La colonne Groupe contient plus de deux groupes." ) );
+        If( pos == 1, Insert Into( valeurs1, x ), Insert Into( valeurs2, x ) );
+        Insert Into( tous, x );
+    );
+);
+If( N Items( labels ) != 2, Throw( "Il faut exactement deux groupes non vides." ) );
+n1 = N Items( valeurs1 );
+n2 = N Items( valeurs2 );
+N = n1 + n2;
+If( n1 < 2 | n2 < 2, Throw( "Il faut au moins deux valeurs par groupe." ) );
+If( N > maxNExact,
+    Throw( "Calcul exact limite a " || Char( maxNExact ) ||
+      " observations dans cette version. Utiliser un autre test pour de grands echantillons." )
+);
+
+// Les seuils exacts classiques supposent l'absence d'ex aequo.
+tries = Sort List( tous );
+For( i = 2, i <= N, i++,
+    If( tries[i] == tries[i - 1],
+        Throw( "Ex aequo detectes dans les valeurs regroupees : " ||
+          "p-value exacte de cette version non applicable. " ||
+          "Utiliser un test de permutation adapte aux ex aequo ou Mann-Whitney." )
+    )
+);
+
+// Extremes de chaque echantillon.
+min1 = valeurs1[1]; max1 = valeurs1[1];
+min2 = valeurs2[1]; max2 = valeurs2[1];
+For( i = 2, i <= n1, i++,
+    If( valeurs1[i] < min1, min1 = valeurs1[i] );
+    If( valeurs1[i] > max1, max1 = valeurs1[i] );
+);
+For( i = 2, i <= n2, i++,
+    If( valeurs2[i] < min2, min2 = valeurs2[i] );
+    If( valeurs2[i] > max2, max2 = valeurs2[i] );
+);
+
+// Si un groupe porte les deux extremites globales, T = 0.
+T = 0;
+nbBas = 0;
+nbHaut = 0;
+haut = "aucun";
+bas = "aucun";
+If( min1 < min2 & max1 > max2,
+    T = 0;,
+    If( min2 < min1 & max2 > max1,
+        T = 0;,
+        If( min1 < min2 & max1 < max2,
+            bas = labels[1]; haut = labels[2];
+            For( i = 1, i <= n1, i++,
+                If( valeurs1[i] < min2, nbBas++ )
+            );
+            For( i = 1, i <= n2, i++,
+                If( valeurs2[i] > max1, nbHaut++ )
+            );,
+            bas = labels[2]; haut = labels[1];
+            For( i = 1, i <= n2, i++,
+                If( valeurs2[i] < min1, nbBas++ )
+            );
+            For( i = 1, i <= n1, i++,
+                If( valeurs1[i] > max2, nbHaut++ )
+            );
+        );
+        T = nbBas + nbHaut;
+    )
+);
+
+// p-value exacte bilaterale P(T >= T_observe | H0).
+// Sous H0, les ordres d'etiquettes des deux groupes sont equiprobables.
+// Pour chaque longueur exacte a du bloc superieur et b du bloc inferieur :
+// P(B^b A ... B A^a) = (m)_b/(N)_b * n/(N-b) *
+//                     (n-1)_a/(N-b-1)_a * (m-b)/(N-b-a-1).
+// On double pour les deux orientations ; on ajoute les deux cas
+// de separation complete. Calcul stable par produits de rapports.
+pValue = 1;
+If( T >= 2,
+    pValue = 0;
+    n = n1;
+    m = n2;
+    For( a = 1, a <= n - 1, a++,
+        For( b = 1, b <= m - 1, b++,
+            If( a + b >= T,
+                probabilite = 1;
+                For( j = 0, j <= b - 1, j++,
+                    probabilite = probabilite * (m - j) / (N - j)
+                );
+                probabilite = probabilite * n / (N - b);
+                For( j = 0, j <= a - 1, j++,
+                    probabilite = probabilite * (n - 1 - j) / (N - b - 1 - j)
+                );
+                probabilite = probabilite * (m - b) / (N - b - a - 1);
+                pValue = pValue + 2 * probabilite;
+            );
+        );
+    );
+    // Deux ordres de separation complete : A^n B^m et B^m A^n.
+    probabiliteSeparation = 1;
+    For( j = 0, j <= n - 1, j++,
+        probabiliteSeparation = probabiliteSeparation * (n - j) / (N - j)
+    );
+    pValue = pValue + 2 * probabiliteSeparation;
+    pValue = Max( 0, Min( 1, pValue ) );
+);
+
+If( pValue <= alpha,
+    decision = "H0 rejetee";
+    conclusion = "Les observations mettent en evidence une difference de position entre les groupes, au seuil choisi.";,
+    decision = "H0 non rejetee";
+    conclusion = "Les donnees ne mettent pas en evidence une difference de position au seuil choisi."
+);
+
+New Window( "Tukey's Quick Test - decision statistique",
+    V List Box(
+        Text Box( "TUKEY'S QUICK TEST (TUKEY-DUCKWORTH)" ),
+        Text Box( "H0 : les deux distributions sont identiques." ),
+        Text Box( "H1 : les deux distributions different par leur position (hypothese de decalage)." ),
+        Text Box( "Groupes : " || labels[1] || " (n=" || Char( n1 ) || ") ; " || labels[2] || " (n=" || Char( n2 ) || ")" ),
+        Text Box( "Extremes : " || labels[1] || " [" || Char( min1 ) || ", " || Char( max1 ) || "] ; " ||
+          labels[2] || " [" || Char( min2 ) || ", " || Char( max2 ) || "]" ),
+        Text Box( "Groupe bas : " || bas || " ; groupe haut : " || haut ),
+        Text Box( "Comptes extremes : bas = " || Char( nbBas ) || " ; haut = " || Char( nbHaut ) ),
+        Text Box( "Statistique T = " || Char( T ) ),
+        Text Box( "p-value exacte bilaterale = " || Char( Round( pValue, 0.00000001 ) ) ||
+          " ; alpha = " || Char( alpha ) ),
+        Text Box( "DECISION : " || decision ),
+        Text Box( "Conclusion : " || conclusion ),
+        Text Box( "Conditions : groupes independants, variable continue sans ex aequo ; sous H0, distributions identiques." ),
+        Text Box( "Une conclusion sur les medianes suppose un modele de decalage avec formes comparables." ),
+        Text Box( "Ce test n'est NI un test de normalite NI le post-hoc Tukey HSD." ),
+        Text Box( "Si T = 0, les deux extremites proviennent du meme groupe : aucune evidence selon ce test." )
+    )
+);

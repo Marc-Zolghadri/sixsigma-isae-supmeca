@@ -1,0 +1,55 @@
+// SixSigma ISAE-Supmeca - JMP 19 Student
+// Test bilateral. Adapter les noms de colonnes et alpha ci-dessous.
+// Ne pas interpreter sans verifier independance, normalite, etc.
+Names Default To Here( 1 );
+dt = Current Data Table();
+alpha = 0.05;
+If( Is Empty( dt ), Throw( "Ouvrir d'abord une table JMP." ) );
+If( alpha <= 0 | alpha >= 1, Throw( "alpha doit etre entre 0 et 1." ) );
+// Format large : une ligne = une paire (meme individu ou piece).
+// Les lignes dont l'une des deux mesures est manquante sont ignorees.
+avant = "Before";
+apres = "After";
+
+titre = "Test t apparie";
+h0 = "moyenne(Apres - Avant) = 0";
+h1 = "moyenne(Apres - Avant) differente de 0";
+n = 0; somme = 0; somme2 = 0;
+For( i = 1, i <= N Rows( dt ), i++,
+    a = Column( dt, avant )[i];
+    b = Column( dt, apres )[i];
+    If( !Is Missing( a ) & !Is Missing( b ),
+        d = b - a;
+        n++; somme += d; somme2 += d * d;
+    );
+);
+If( n < 2, Throw( "Au moins deux paires completes sont necessaires." ) );
+m = somme / n;
+s2 = (somme2 - somme * somme / n) / (n - 1);
+If( s2 <= 0, Throw( "Variance des differences nulle ou invalide." ) );
+tStat = m / Sqrt( s2 / n );
+df = n - 1;
+pValue = 2 * t Distribution( -Abs( tStat ), df );
+detail = "paires completes = " || Char( n ) || " ; moyenne des differences = " || Char( Round( m, 0.00001 ) );
+If( pValue <= alpha,
+ conclusion = "Variation moyenne significativement differente de zero.",
+ conclusion = "Variation moyenne differente de zero non mise en evidence."
+);
+
+If( pValue <= alpha,
+    decision = "H0 rejetee",
+    decision = "H0 non rejetee"
+);
+New Window( titre,
+    V List Box(
+        Text Box( "TEST BILATERAL - CONCLUSION STATISTIQUE" ),
+        Text Box( "H0 : " || h0 ),
+        Text Box( "H1 : " || h1 ),
+        Text Box( detail ),
+        Text Box( "t = " || Char( Round( tStat, 0.00001 ) ) || " ; ddl = " || Char( Round( df, 0.001 ) ) ),
+        Text Box( "p-value = " || Char( Round( pValue, 0.0000001 ) ) || " ; alpha = " || Char( alpha ) ),
+        Text Box( "DECISION : " || decision ),
+        Text Box( "Conclusion : " || conclusion ),
+        Text Box( "Sous reserve des hypotheses du test. H0 non rejetee ne signifie pas H0 vraie." )
+    )
+);
