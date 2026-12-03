@@ -1,0 +1,18 @@
+/* Navigation partagee SixSigma, style isole : n'affecte pas les outils interactifs. */
+.ss-sitebar, .ss-sitebar * { box-sizing:border-box; }
+.ss-sitebar { background:#102b46 !important; color:#f5fbff !important; border-bottom:3px solid #2d85ac; font-family:Inter,Segoe UI,Arial,sans-serif !important; line-height:1.35 !important; position:relative; z-index:20; }
+.ss-sitebar-inner { max-width:1250px; margin:auto; padding:13px 20px 14px; }
+.ss-sitebar-brand { display:flex; flex-wrap:wrap; align-items:baseline; gap:9px; margin:0 0 11px; }
+.ss-sitebar-brand strong { font-weight:800; font-size:17px; color:white; letter-spacing:.01em; }
+.ss-sitebar-brand span { color:#bcd3e4; font-size:12px; }
+.ss-sitebar-nav { display:flex !important; flex-wrap:wrap !important; gap:6px !important; margin:0 !important; align-items:center !important; padding:0 !important; }
+.ss-sitebar-nav a { display:inline-flex !important; justify-content:center; align-items:center; background:transparent !important; color:#e7f3ff !important; text-decoration:none !important; font-size:13px !important; font-weight:600 !important; line-height:1.25 !important; border:1px solid transparent !important; padding:8px 10px !important; margin:0 !important; border-radius:8px !important; white-space:nowrap; min-height:36px; width:auto !important; max-width:none !important; box-shadow:none !important; }
+.ss-sitebar-nav a:hover,.ss-sitebar-nav a:focus-visible { background:#285a7e !important; color:#fff !important; border-color:#79adc9 !important; }
+.ss-sitebar-nav a[aria-current=page] { background:#34739a !important; border-color:#7bb7d5 !important; color:#fff !important; }
+.ss-sitebar-nav a.ss-sitebar-feature { background:#214d6c !important; border-color:#477f9e !important; }
+.ss-sitebar-nav a.ss-sitebar-feature[aria-current=page] { background:#34739a !important; }
+.ss-sitebar :focus-visible { outline:3px solid #f8cf67 !important; outline-offset:2px; }
+.ss-sitebar-bottom { display:flex; justify-content:space-between; gap:12px; padding:17px 22px; background:#e9f1f7; border-top:1px solid #d2e0eb; color:#36546c; font:13px/1.5 Inter,Segoe UI,Arial,sans-serif; flex-wrap:wrap; }
+.ss-sitebar-bottom a { color:#185a81; font-weight:700; }
+@media (max-width:780px) {.ss-sitebar-inner{padding:11px 12px}.ss-sitebar-nav {flex-wrap:nowrap !important;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:5px !important;scrollbar-width:thin}.ss-sitebar-nav a{flex-shrink:0}}
+@media print {.ss-sitebar,.ss-sitebar-bottom{display:none!important}}
