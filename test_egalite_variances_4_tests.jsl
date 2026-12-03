@@ -1,0 +1,99 @@
+/*
+  SIX SIGMA - Tests d'egalite des variances (JMP 19 Student)
+  Tests JMP natifs : O'Brien[.5], Brown-Forsythe, Levene, Bartlett.
+  H0 : les variances des populations des groupes sont egales.
+  H1 : au moins une variance differe.
+
+  PREPARATION
+  1. Ouvrir la table de donnees dans JMP.
+  2. Colonne reponse : Numerique / Continu.
+  3. Colonne groupe : Nominal (meme si les codes sont 1, 2, 3).
+  4. Adapter les noms ci-dessous, puis executer le script.
+
+  Les p-values sont LUES dans le rapport JMP natif : aucun recalcul.
+  Le script ne modifie pas les donnees ni le type de modelisation.
+*/
+Names Default To Here( 1 );
+
+// ===== PARAMETRES A PERSONNALISER =====
+nomMesure = "Response Time";
+nomGroupe = "Help Desk";
+alpha = 0.05;
+// =====================================
+
+If( alpha <= 0 | alpha >= 1,
+    Throw( "Le risque alpha doit etre strictement entre 0 et 1." )
+);
+
+dt = Current Data Table();
+If( Is Empty( dt ),
+    Throw( "Ouvrir d'abord une table de donnees JMP." )
+);
+
+// Verifier que les colonnes existent.
+Try( colMesure = Column( dt, nomMesure ),
+    Throw( "Colonne de mesures introuvable : " || nomMesure )
+);
+Try( colGroupe = Column( dt, nomGroupe ),
+    Throw( "Colonne de groupes introuvable : " || nomGroupe )
+);
+
+// JMP realise lui-meme les quatre tests, avec ses propres regles.
+ow = dt << Oneway(
+    Y( Eval( nomMesure ) ),
+    X( Eval( nomGroupe ) ),
+    Unequal Variances( 1 )
+);
+
+// Ordre des quatre lignes du tableau natif JMP :
+// 1 O'Brien[.5] ; 2 Brown-Forsythe ; 3 Levene ; 4 Bartlett.
+// La boite du rapport possede un nom anglais dans la version native.
+pValeurs = {};
+Try(
+    pValeurs = ( Report( ow )["Tests that the Variances are Equal",
+        Number Col Box( "Prob > F" )] << Get ),
+    pValeurs = {}
+);
+
+If( N Items( pValeurs ) < 4,
+    New Window( "Egalite des variances : lecture impossible",
+        V List Box(
+            Text Box( "Le rapport des quatre tests a ete lance dans JMP." ),
+            Text Box( "Extraction automatique impossible dans cette configuration." ),
+            Text Box( "Lis directement les quatre p-values dans le tableau 'Tests that the Variances are Equal'." ),
+            Text Box( "Verifie que la colonne de groupes est NOMINALE et qu'au moins deux groupes sont presents." ),
+            Text Box( "Aucune decision automatique n'est donnee pour eviter une erreur." )
+        )
+    );
+,
+    nomsTests = {"O'Brien [.5]", "Brown-Forsythe", "Levene", "Bartlett"};
+    lignes = V List Box();
+    lignes << Append( Text Box( "Test de l'egalite des variances : " || nomMesure || " selon " || nomGroupe ) );
+    lignes << Append( Text Box( "H0 : toutes les variances sont egales." ) );
+    lignes << Append( Text Box( "H1 : au moins une variance est differente." ) );
+    lignes << Append( Text Box( "Seuil alpha = " || Char( alpha ) ) );
+    lignes << Append( Text Box( "P-values issues directement du rapport JMP." ) );
+    lignes << Append( Spacer Box( Size( 0, 10 ) ) );
+
+    For( i = 1, i <= 4, i++,
+        p = pValeurs[i];
+        If( Is Missing( p ),
+            verdict = "Decision indisponible (p-value manquante)";
+            pTexte = "indisponible";
+        ,
+            pTexte = Char( Round( p, 0.000001 ) );
+            If( p <= alpha,
+                verdict = "H0 REJETEE : evidence d'une difference entre variances.";
+            ,
+                verdict = "H0 NON REJETEE : egalite des variances non demontree.";
+            );
+        );
+        lignes << Append( Text Box( nomsTests[i] || " : p = " || pTexte ) );
+        lignes << Append( Text Box( "   " || verdict ) );
+        lignes << Append( Spacer Box( Size( 0, 6 ) ) );
+    );
+    lignes << Append( Text Box( "Conseil : Bartlett suppose la normalite ; Brown-Forsythe est plus robuste." ) );
+    lignes << Append( Text Box( "Une non-significativite ne prouve pas l'egalite des variances." ) );
+    lignes << Append( Text Box( "Les quatre tests ne sont pas quatre votes independants : choisir selon les hypotheses." ) );
+    New Window( "Conclusions : quatre tests d'egalite des variances", lignes );
+);

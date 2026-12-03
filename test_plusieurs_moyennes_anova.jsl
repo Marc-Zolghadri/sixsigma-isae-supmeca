@@ -1,0 +1,106 @@
+// SixSigma ISAE-Supmeca - JMP 19 Student
+// ANOVA a un facteur, comparaison de 3 moyennes ou plus (groupes independants).
+// Analyse bilaterale au sens H1 : au moins une moyenne differe.
+// A ADAPTER : alpha et noms de colonnes. Script non teste dans JMP Student.
+// Conditions : observations independantes, residus approximativement normaux,
+// variances de populations suffisamment homogenes.
+Names Default To Here( 1 );
+dt = Current Data Table();
+alpha = 0.05;
+mesure = "Sales";
+groupe = "Subscripts";
+
+If( Is Empty( dt ), Throw( "Ouvrir d'abord une table de donnees JMP." ) );
+If( alpha <= 0 | alpha >= 1, Throw( "alpha doit etre strictement entre 0 et 1." ) );
+
+// Collecte des valeurs non manquantes sous forme longue.
+// Une ligne : une mesure numerique et son groupe.
+labels = {};
+effectifs = {};
+sommes = {};
+carres = {};
+For( i = 1, i <= N Rows( dt ), i++,
+    x = Column( dt, mesure )[i];
+    rawGroup = Column( dt, groupe )[i];
+    If( !Is Missing( x ) & !Is Missing( rawGroup ),
+        g = Char( rawGroup );
+        pos = Contains( labels, g );
+        If( pos == 0,
+            Insert Into( labels, g );
+            Insert Into( effectifs, 0 );
+            Insert Into( sommes, 0 );
+            Insert Into( carres, 0 );
+            pos = N Items( labels );
+        );
+        effectifs[pos] = effectifs[pos] + 1;
+        sommes[pos] = sommes[pos] + x;
+        carres[pos] = carres[pos] + x * x;
+    );
+);
+
+k = N Items( labels );
+If( k < 3, Throw( "Au moins trois groupes sont requis pour ce script." ) );
+N = 0;
+sommeTotale = 0;
+carreTotal = 0;
+For( j = 1, j <= k, j++,
+    If( effectifs[j] < 2,
+        Throw( "Au moins deux mesures valides par groupe sont requises (groupe : " || labels[j] || ")." )
+    );
+    N = N + effectifs[j];
+    sommeTotale = sommeTotale + sommes[j];
+    carreTotal = carreTotal + carres[j];
+);
+
+moyenneGenerale = sommeTotale / N;
+ssInter = 0;
+ssIntra = 0;
+detailGroupes = "";
+For( j = 1, j <= k, j++,
+    mj = sommes[j] / effectifs[j];
+    ssInter = ssInter + effectifs[j] * (mj - moyenneGenerale)^2;
+    ssIntra = ssIntra + (carres[j] - sommes[j]^2 / effectifs[j]);
+    detailGroupes = detailGroupes || labels[j] || " : n=" || Char( effectifs[j] ) ||
+       ", moyenne=" || Char( Round( mj, 0.0001 ) ) || "\!N";
+);
+
+// Garde-fou contre les petites erreurs d'arrondi.
+If( ssIntra < 0 & Abs( ssIntra ) < 1e-8, ssIntra = 0 );
+If( ssIntra <= 0, Throw( "Variance residuelle nulle ou invalide : ANOVA non calculable." ) );
+ddlInter = k - 1;
+ddlIntra = N - k;
+cmInter = ssInter / ddlInter;
+cmIntra = ssIntra / ddlIntra;
+fStat = cmInter / cmIntra;
+// Probabilite dans la queue droite de la loi F sous H0.
+pValue = 1 - F Distribution( fStat, ddlInter, ddlIntra );
+If( pValue < 0, pValue = 0 );
+If( pValue > 1, pValue = 1 );
+
+If( pValue <= alpha,
+    decision = "H0 rejetee";
+    conclusion = "Au moins une moyenne de population differe des autres.";
+    suite = "L'ANOVA globale ne precise pas quelles moyennes different. Effectuer un post-hoc (Tukey HSD, par exemple).";,
+    decision = "H0 non rejetee";
+    conclusion = "Aucune difference de moyennes n'est mise en evidence au seuil choisi.";
+    suite = "L'absence de rejet ne prouve pas l'egalite des moyennes.";
+);
+
+New Window( "ANOVA a un facteur - decision statistique",
+    V List Box(
+        Text Box( "TEST GLOBAL DE COMPARAISON DE PLUSIEURS MOYENNES" ),
+        Text Box( "H0 : toutes les moyennes des populations sont egales." ),
+        Text Box( "H1 : au moins une moyenne de population est differente." ),
+        Text Box( "Groupes = " || Char( k ) || " ; observations = " || Char( N ) ),
+        Text Box( detailGroupes ),
+        Text Box( "F = " || Char( Round( fStat, 0.00001 ) ) ||
+            " ; ddl = (" || Char( ddlInter ) || ", " || Char( ddlIntra ) || ")" ),
+        Text Box( "p-value = " || Char( Round( pValue, 0.0000001 ) ) ||
+            " ; alpha = " || Char( alpha ) ),
+        Text Box( "DECISION : " || decision ),
+        Text Box( "Conclusion : " || conclusion ),
+        Text Box( suite ),
+        Text Box( "Conditions : independance, normalite approximative des residus et homogeneite des variances." ),
+        Text Box( "En cas de variances tres differentes, envisager une ANOVA de Welch." )
+    )
+);

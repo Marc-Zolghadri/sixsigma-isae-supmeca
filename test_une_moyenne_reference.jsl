@@ -1,0 +1,50 @@
+// SixSigma ISAE-Supmeca - JMP 19 Student
+// Test bilateral. Adapter les noms de colonnes et alpha ci-dessous.
+// Ne pas interpreter sans verifier independance, normalite, etc.
+Names Default To Here( 1 );
+dt = Current Data Table();
+alpha = 0.05;
+If( Is Empty( dt ), Throw( "Ouvrir d'abord une table JMP." ) );
+If( alpha <= 0 | alpha >= 1, Throw( "alpha doit etre entre 0 et 1." ) );
+// Colonne numerique d'observations (une ligne = une mesure)
+mesure = "New Process:";
+mu0 = 16.5;
+
+titre = "Test t : une moyenne contre une reference";
+h0 = "moyenne population = " || Char( mu0 );
+h1 = "moyenne population differente de " || Char( mu0 );
+n = 0; somme = 0; somme2 = 0;
+For( i = 1, i <= N Rows( dt ), i++,
+    v = Column( dt, mesure )[i];
+    If( !Is Missing( v ), n++; somme += v; somme2 += v * v );
+);
+If( n < 2, Throw( "Au moins deux mesures valides sont necessaires." ) );
+m = somme / n;
+s2 = (somme2 - somme * somme / n) / (n - 1);
+If( s2 <= 0, Throw( "Variance nulle ou invalide : test t impossible." ) );
+tStat = (m - mu0) / Sqrt( s2 / n );
+df = n - 1;
+pValue = 2 * t Distribution( -Abs( tStat ), df );
+detail = "n = " || Char( n ) || " ; moyenne = " || Char( Round( m, 0.00001 ) ) || " ; reference = " || Char( mu0 );
+If( pValue <= alpha,
+ conclusion = "Moyenne significativement differente de la reference.",
+ conclusion = "Difference avec la reference non mise en evidence."
+);
+
+If( pValue <= alpha,
+    decision = "H0 rejetee",
+    decision = "H0 non rejetee"
+);
+New Window( titre,
+    V List Box(
+        Text Box( "TEST BILATERAL - CONCLUSION STATISTIQUE" ),
+        Text Box( "H0 : " || h0 ),
+        Text Box( "H1 : " || h1 ),
+        Text Box( detail ),
+        Text Box( "t = " || Char( Round( tStat, 0.00001 ) ) || " ; ddl = " || Char( Round( df, 0.001 ) ) ),
+        Text Box( "p-value = " || Char( Round( pValue, 0.0000001 ) ) || " ; alpha = " || Char( alpha ) ),
+        Text Box( "DECISION : " || decision ),
+        Text Box( "Conclusion : " || conclusion ),
+        Text Box( "Sous reserve des hypotheses du test. H0 non rejetee ne signifie pas H0 vraie." )
+    )
+);

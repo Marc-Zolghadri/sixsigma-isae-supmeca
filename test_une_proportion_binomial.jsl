@@ -1,0 +1,111 @@
+// SixSigma ISAE-Supmeca - JMP 19 Student
+// TEST D'HYPOTHESE SUR UNE PROPORTION, loi binomiale exacte.
+// Une ligne = une piece independante ; deux modalites (oui/non).
+// Exemple : 1000 pieces, 200 non conformes, p0=0.20 -> p-value bilaterale = 1.
+// Adapter les quatre parametres ci-dessous pour votre table.
+// Script non teste directement dans JMP 19 Student.
+
+Names Default To Here( 1 );
+dt = Current Data Table();
+If( Is Empty( dt ), Throw( "Ouvrir d'abord une table JMP." ) );
+
+colonne = "Statut de conformité";
+modalite = "Non conforme";   // La modalite dont on teste la proportion
+p0 = 0.20;                    // Proportion de reference, entre 0 et 1
+alpha = 0.05;
+sens = "bilateral";          // "bilateral", "superieur" ou "inferieur"
+
+If( alpha <= 0 | alpha >= 1, Throw( "alpha doit etre dans ]0,1[." ) );
+If( p0 <= 0 | p0 >= 1, Throw( "p0 doit etre dans ]0,1[ pour ce script." ) );
+If( sens != "bilateral" & sens != "superieur" & sens != "inferieur",
+    Throw( "sens invalide : utiliser bilateral, superieur ou inferieur." )
+);
+
+// Verification de la colonne choisie.
+col = Try( Column( dt, colonne ), Empty() );
+If( Is Empty( col ), Throw( "Colonne introuvable : " || colonne ) );
+
+n = 0;
+k = 0;
+modalitesRencontrees = {};
+For( i = 1, i <= N Rows( dt ), i++,
+    v = col[i];
+    If( !Is Missing( v ),
+        etiquette = Char( v );
+        n++;
+        If( Contains( modalitesRencontrees, etiquette ) == 0,
+            Insert Into( modalitesRencontrees, etiquette )
+        );
+        If( etiquette == modalite, k++ );
+    );
+);
+If( n == 0, Throw( "Aucune observation exploitable dans la colonne." ) );
+If( N Items( modalitesRencontrees ) > 2,
+    Throw( "Plus de deux modalites detectees. Recoder d'abord la variable en conforme/non conforme." )
+);
+If( N Items( modalitesRencontrees ) == 1 & k == 0,
+    Show( "Attention : la modalite cible n'est pas observee ; verifier son orthographe." )
+);
+
+phat = k / n;
+
+// Calcul exact sous H0 : X suit une loi binomiale B(n, p0).
+// - Hypothese superieure : P(X >= k) = 1 - P(X <= k-1)
+// - Hypothese inferieure : P(X <= k)
+// - Bilateral : somme des probabilites des nombres de succes
+//   au moins aussi peu probables que k, convention binom.test (R).
+If( sens == "superieur",
+    If( k == 0,
+        pValue = 1,
+        pValue = 1 - Binomial Distribution( p0, n, k - 1 )
+    );
+,
+    If( sens == "inferieur",
+        pValue = Binomial Distribution( p0, n, k );
+    ,
+        seuil = Binomial Probability( p0, n, k );
+        pValue = 0;
+        For( j = 0, j <= n, j++, 
+            probabilite = Binomial Probability( p0, n, j );
+            // Petite tolerance pour les valeurs egales numeriquement.
+            If( probabilite <= seuil * (1 + 1e-10),
+                pValue = pValue + probabilite
+            );
+        );
+    );
+);
+pValue = Max( 0, Min( 1, pValue ) );
+
+h0 = "H0 : p = " || Char( p0 );
+If( sens == "bilateral",
+    h1 = "H1 : p differente de " || Char( p0 );
+,
+    If( sens == "superieur",
+        h1 = "H1 : p > " || Char( p0 ),
+        h1 = "H1 : p < " || Char( p0 )
+    );
+);
+If( pValue <= alpha,
+    decision = "H0 rejetee";
+    conclusion = "Difference statistiquement significative dans le sens de H1.";
+,
+    decision = "H0 non rejetee";
+    conclusion = "Les donnees ne permettent pas de rejeter la proportion de reference.";
+);
+
+New Window( "Test d'hypothese sur une proportion - binomial exact",
+    V List Box(
+        Text Box( "TEST BINOMIAL EXACT - DECISION STATISTIQUE" ),
+        Text Box( "Variable : " || colonne || " ; modalite testee : " || modalite ),
+        Text Box( h0 ),
+        Text Box( h1 ),
+        Text Box( "n = " || Char( n ) || " ; succes = " || Char( k ) || " ; echecs = " || Char( n - k ) ),
+        Text Box( "Proportion observee = " || Char( Round( phat, 0.000001 ) ) || " (" || Char( Round( 100 * phat, 0.001 ) ) || " %)" ),
+        Text Box( "Proportion de reference = " || Char( p0 ) || " ; sens = " || sens ),
+        Text Box( "p-value exacte = " || Char( Round( pValue, 0.00000001 ) ) || " ; alpha = " || Char( alpha ) ),
+        Text Box( "DECISION : " || decision ),
+        Text Box( conclusion ),
+        Text Box( "Conditions : observations independantes ; statut binaire ; probabilite stable par piece." ),
+        Text Box( "H0 non rejetee ne signifie pas que H0 est prouvee." )
+    )
+);

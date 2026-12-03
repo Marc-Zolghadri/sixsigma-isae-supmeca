@@ -1,0 +1,66 @@
+// SixSigma ISAE-Supmeca - JMP 19 Student
+// Test bilateral. Adapter les noms de colonnes et alpha ci-dessous.
+// Ne pas interpreter sans verifier independance, normalite, etc.
+Names Default To Here( 1 );
+dt = Current Data Table();
+alpha = 0.05;
+If( Is Empty( dt ), Throw( "Ouvrir d'abord une table JMP." ) );
+If( alpha <= 0 | alpha >= 1, Throw( "alpha doit etre entre 0 et 1." ) );
+// Donnees au format long : une colonne de mesures, une colonne de groupes.
+// Le script attend EXACTEMENT deux niveaux de Groupe (hors valeurs manquantes).
+mesure = "data";
+groupe = "label";
+
+titre = "Test t de Welch : deux moyennes independantes";
+h0 = "moyennes des deux populations egales";
+h1 = "moyennes des deux populations differentes";
+nom1 = ""; nom2 = "";
+n1 = 0; n2 = 0; s1 = 0; s2 = 0; q1 = 0; q2 = 0;
+For( i = 1, i <= N Rows( dt ), i++,
+    v = Column( dt, mesure )[i];
+    rawGroup = Column( dt, groupe )[i];
+    If( !Is Missing( v ) & !Is Missing( rawGroup ),
+        g = Char( rawGroup );
+        If( nom1 == "", nom1 = g );
+        If( g != nom1 & nom2 == "", nom2 = g );
+        If( g == nom1,
+            n1++; s1 += v; q1 += v * v,
+            If( g == nom2,
+                n2++; s2 += v; q2 += v * v,
+                Throw( "Plus de deux groupes detectes : filtrer les donnees." )
+            )
+        );
+    );
+);
+If( n1 < 2 | n2 < 2, Throw( "Chaque groupe doit contenir au moins deux mesures valides." ) );
+m1 = s1 / n1; m2 = s2 / n2;
+v1 = (q1 - s1 * s1 / n1) / (n1 - 1);
+v2 = (q2 - s2 * s2 / n2) / (n2 - 1);
+If( v1 < 0 | v2 < 0 | v1 + v2 <= 0, Throw( "Variances invalides ou nulles." ) );
+a = v1 / n1; b = v2 / n2;
+tStat = (m1 - m2) / Sqrt( a + b );
+df = (a + b)^2 / (a^2 / (n1 - 1) + b^2 / (n2 - 1));
+pValue = 2 * t Distribution( -Abs( tStat ), df );
+detail = nom1 || " : n=" || Char( n1 ) || ", moyenne=" || Char( Round( m1, 0.0001 ) ) || " ; " || nom2 || " : n=" || Char( n2 ) || ", moyenne=" || Char( Round( m2, 0.0001 ) );
+If( pValue <= alpha,
+ conclusion = "Difference significative entre les deux moyennes.",
+ conclusion = "Difference entre les deux moyennes non mise en evidence."
+);
+
+If( pValue <= alpha,
+    decision = "H0 rejetee",
+    decision = "H0 non rejetee"
+);
+New Window( titre,
+    V List Box(
+        Text Box( "TEST BILATERAL - CONCLUSION STATISTIQUE" ),
+        Text Box( "H0 : " || h0 ),
+        Text Box( "H1 : " || h1 ),
+        Text Box( detail ),
+        Text Box( "t = " || Char( Round( tStat, 0.00001 ) ) || " ; ddl = " || Char( Round( df, 0.001 ) ) ),
+        Text Box( "p-value = " || Char( Round( pValue, 0.0000001 ) ) || " ; alpha = " || Char( alpha ) ),
+        Text Box( "DECISION : " || decision ),
+        Text Box( "Conclusion : " || conclusion ),
+        Text Box( "Sous reserve des hypotheses du test. H0 non rejetee ne signifie pas H0 vraie." )
+    )
+);

@@ -1,0 +1,138 @@
+// SixSigma ISAE-Supmeca - JMP 19 Student
+// TEST D'HYPOTHESE : PLUSIEURS PROPORTIONS INDEPENDANTES
+// Khi-deux de Pearson d'homogeneite pour une reponse binaire et >= 3 groupes.
+// Donnees agregees : une ligne par modalite et groupe, avec effectif Frequency.
+// H0 : p1 = p2 = ... = pk ; H1 : au moins une proportion differe.
+// p-value asymptotique : valable sous conditions d'effectifs attendus.
+// Si effectifs attendus trop faibles, decision suspendue.
+// Script non teste dans l'application JMP 19 Student : valider avant diffusion.
+
+Names Default To Here( 1 );
+
+dt = Current Data Table();
+If( Is Empty( dt ), Throw( "Ouvrir une table JMP avant le script." ) );
+
+// PARAMETRES MODIFIABLES
+colonneGroupe = "Area";
+colonneStatut = "Satisfaction";
+colonneFrequence = "Frequency";
+modaliteCible = "Not Satisfied";
+alpha = 0.05;
+
+If( alpha <= 0 | alpha >= 1, Throw( "alpha doit etre entre 0 et 1 (exclus)." ) );
+gCol = Try( Column( dt, colonneGroupe ), Empty() );
+sCol = Try( Column( dt, colonneStatut ), Empty() );
+fCol = Try( Column( dt, colonneFrequence ), Empty() );
+If( Is Empty( gCol ) | Is Empty( sCol ) | Is Empty( fCol ),
+    Throw( "Colonnes introuvables. Verifier colonneGroupe, colonneStatut et colonneFrequence." )
+);
+
+// Collecte des groupes et des effectifs. Les valeurs manquantes sont ignorees.
+noms = {};
+effectifs = {};
+positifs = {};
+modalitesStatut = {};
+For( i = 1, i <= N Rows( dt ), i++,
+    g = gCol[i];
+    s = sCol[i];
+    f = fCol[i];
+    If( !Is Missing( g ) & !Is Missing( s ) & !Is Missing( f ),
+        If( !Is Number( f ) | f <= 0 | f != Floor( f ),
+            Throw( "Frequency doit contenir des entiers strictement positifs." )
+        );
+        libelle = Char( g );
+        statut = Char( s );
+        pos = Contains( noms, libelle );
+        If( pos == 0,
+            Insert Into( noms, libelle );
+            Insert Into( effectifs, 0 );
+            Insert Into( positifs, 0 );
+            pos = N Items( noms );
+        );
+        If( Contains( modalitesStatut, statut ) == 0,
+            Insert Into( modalitesStatut, statut )
+        );
+        effectifs[pos] = effectifs[pos] + f;
+        If( statut == modaliteCible,
+            positifs[pos] = positifs[pos] + f
+        );
+    );
+);
+
+k = N Items( noms );
+If( k < 3, Throw( "Le script exige au moins TROIS groupes. Pour deux groupes, utiliser test_deux_proportions.jsl." ) );
+If( N Items( modalitesStatut ) != 2,
+    Throw( "La variable reponse doit comporter exactement deux modalites observees (ex. Conforme / Non conforme)." )
+);
+If( Contains( modalitesStatut, modaliteCible ) == 0,
+    Throw( "La modalite cible n'existe pas dans les donnees observees." )
+);
+
+n = 0; cas = 0;
+For( j = 1, j <= k, j++,
+    n = n + effectifs[j];
+    cas = cas + positifs[j];
+);
+If( n == 0 | cas == 0 | cas == n,
+    Throw( "Il faut observer des cas cibles et non cibles pour calculer le khi-deux." )
+);
+
+pCommun = cas / n;
+chi2 = 0;
+minAttendu = n;
+nbAttendusInf5 = 0;
+resume = "Groupe | n | Non conformes | Proportion (%)\!N";
+
+For( j = 1, j <= k, j++,
+    nj = effectifs[j];
+    aj = positifs[j];
+    bj = nj - aj;
+    attA = nj * pCommun;
+    attB = nj * (1 - pCommun);
+    minAttendu = Min( minAttendu, attA, attB );
+    If( attA < 5, nbAttendusInf5++ );
+    If( attB < 5, nbAttendusInf5++ );
+    chi2 = chi2 + (aj - attA)^2 / attA + (bj - attB)^2 / attB;
+    resume = resume || noms[j] || " | " || Char( nj ) || " | " || Char( aj ) ||
+        " | " || Char( Round( 100 * aj / nj, 0.01 ) ) || "\!N";
+);
+
+ddl = k - 1;
+pValeur = Max( 0, Min( 1, 1 - ChiSquare Distribution( chi2, ddl ) ) );
+
+If( nbAttendusInf5 > 0,
+    decision = "DECISION SUSPENDUE";
+    commentaire = "Au moins une case attendue est < 5. La p-value asymptotique peut etre peu fiable. Employer un test exact adapte ou une methode Monte-Carlo/permutation validee.";
+,
+    If( pValeur <= alpha,
+        decision = "H0 rejetee";
+        commentaire = "Les proportions ne sont pas toutes identiques au seuil choisi. Ce test global n'identifie pas les groupes differents : effectuer des comparaisons post-hoc avec correction de multiplicite.";
+    ,
+        decision = "H0 non rejetee";
+        commentaire = "Aucune heterogeneite significative mise en evidence au seuil choisi. Cela ne prouve pas l'egalite des proportions.";
+    );
+);
+
+New Window( "Test de plusieurs proportions : khi-deux d'homogeneite",
+    V List Box(
+        Text Box( "TEST D'HYPOTHESE : COMPARAISON DE PLUSIEURS PROPORTIONS" ),
+        Text Box( "Methode : khi-deux de Pearson, tableau 2 x k" ),
+        Text Box( "H0 : p1 = p2 = ... = pk" ),
+        Text Box( "H1 : au moins une proportion differe" ),
+        Text Box( "Modalite cible : " || modaliteCible ),
+        Text Box( "Effectifs ponderes par : " || colonneFrequence ),
+        Text Box( "Nombre de groupes : " || Char( k ) || " ; total n = " || Char( n ) ),
+        Text Box( resume ),
+        Text Box( "Proportion globale = " || Char( Round( 100 * pCommun, 0.01 ) ) || " %" ),
+        Text Box( "Chi-deux = " || Char( Round( chi2, 0.000001 ) ) || " ; ddl = " || Char( ddl ) ),
+        Text Box( "p-value asymptotique = " || Char( Round( pValeur, 0.00000001 ) ) ),
+        Text Box( "alpha = " || Char( alpha ) ),
+        Text Box( "Effectif attendu minimum = " || Char( Round( minAttendu, 0.001 ) ) ),
+        Text Box( "Cases attendues < 5 : " || Char( nbAttendusInf5 ) ),
+        Text Box( "DECISION : " || decision ),
+        Text Box( commentaire ),
+        Text Box( "Conditions : groupes independants, observations independantes et reponse binaire." ),
+        Text Box( "Ce test n'est pas une ANOVA classique ; il compare des proportions (donnees binaires)." ),
+        Text Box( "JMP : Analyse > Ajuster Y en fonction de X ; Y = Satisfaction (nominal), X = Area (nominal), Freq = Frequency ; rapport Analyse de contingence." )
+    )
+);
