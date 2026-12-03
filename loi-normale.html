@@ -1,22 +1,23 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="fr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Accès au calculateur pédagogique de loi normale pour le cours Six Sigma.">
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="Accès au calculateur pédagogique de loi normale pour le cours Six Sigma." name="description"/>
 <title>Loi normale et intervalles de confiance | SixSigma ISAE-Supméca</title>
 <style>
 :root{--ink:#142b42;--navy:#102b46;--blue:#12658f;--muted:#586c7c;--line:#dce5ed;--bg:#f4f7fb}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",Arial,sans-serif;line-height:1.55}header{background:var(--navy);color:white;padding:22px max(20px,calc((100vw - 1130px)/2))}.brand{font-weight:800;font-size:1.17rem}header small{display:block;color:#bad1e2}nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}nav a{font-size:.9rem;color:#eaf5ff;text-decoration:none;padding:7px 10px;border-radius:6px}nav a[aria-current],nav a:hover{background:#27618b}main{max-width:1130px;margin:auto;padding:28px 20px 60px}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:22px;margin:0 0 16px}.eyebrow{color:#347da0;text-transform:uppercase;letter-spacing:.1em;font-size:.78rem;font-weight:800}h1{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.16;margin:9px 0 12px}.lead{color:#415b70}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.btn{display:inline-block;background:var(--blue);color:white;text-decoration:none;border-radius:8px;padding:11px 15px;font-weight:650}.btn.secondary{background:#e8f2f8;color:#184d6f;border:1px solid #c8ddeb}.btn:hover{filter:brightness(.94)}.frame{display:block;width:100%;height:min(78vh,900px);min-height:580px;border:1px solid #d5e0e9;border-radius:9px;background:#fff}.notice{font-size:.91rem;color:#4b6172}.notice strong{color:#1b3c58}footer{max-width:1130px;margin:auto;padding:0 20px 30px;color:#66798a;font-size:.87rem}@media(max-width:600px){.frame{min-height:540px}} 
 </style>
-</head>
-<body>
-<header><div class="brand">SixSigma in ISAE-Supmeca</div><small>by MarcZolghadri · Ressources pédagogiques</small><nav aria-label="Navigation principale"><a href="index.html">Accueil</a><a href="distributions.html">Distributions</a><a href="calculateur-z-defectueux.html">Calculateur Z</a><a href="jmp/index.html">Procédures JMP</a><a href="loi-normale.html" aria-current="page">Loi normale et IC</a></nav></header>
+<link href="assets/site-unifie.css" rel="stylesheet"/></head>
+<body><div class="ss-sitebar"><div class="ss-sitebar-inner"><div class="ss-sitebar-brand"><strong>SixSigma in ISAE-Supméca</strong><span>Ressources pédagogiques · Marc Zolghadri</span></div><nav aria-label="Navigation commune du site" class="ss-sitebar-nav"><a href="index.html">Accueil</a><a href="hypotheses.html">Hypothèses</a><a href="choisir-test.html">Choisir un test</a><a href="p-value.html">p-value</a><a href="distributions.html">Distributions</a><a href="capabilite.html">Capabilité</a><a href="niveaux-z.html">Zst et Zlt</a><a class="ss-sitebar-feature" href="calculateur-z-defectueux.html">Calculateur Z ↔ %</a><a aria-current="page" class="ss-sitebar-feature" href="loi-normale.html">Loi normale et IC</a><a href="maison-qualite.html">Maison de la qualité</a><a href="jmp/index.html">Procédures JMP</a><a class="ss-sitebar-feature" href="tests-moyennes-jsl.html">Scripts JSL</a><a href="data/index.html">Jeux de données</a></nav></div></div>
+<header><div class="brand">SixSigma in ISAE-Supmeca</div><small>by MarcZolghadri · Ressources pédagogiques</small></header>
 <main>
 <section class="card"><div class="eyebrow">Module de statistiques</div><h1>Loi normale et intervalles de confiance</h1><p class="lead">Accès au site pédagogique existant consacré à la loi normale. L'interface d'origine est affichée ci-dessous lorsque le serveur autorise son intégration dans une page externe.</p>
-<div class="actions"><a class="btn secondary" href="index.html">← Retour à l'accueil</a><a class="btn" href="https://normale-mspr.marc-zolghadri.chatgpt.site/" target="_blank" rel="noopener noreferrer">Ouvrir le calculateur d'origine ↗</a></div>
+<div class="actions"><a class="btn secondary" href="index.html">← Retour à l'accueil</a><a class="btn" href="https://normale-mspr.marc-zolghadri.chatgpt.site/" rel="noopener noreferrer" target="_blank">Ouvrir le calculateur d'origine ↗</a></div>
 <p class="notice"><strong>Accès :</strong> si l'intégration ne s'affiche pas ci-dessous, utilise le bouton « Ouvrir le calculateur d'origine ». Certains sites interdisent leur affichage dans une fenêtre intégrée.</p>
-<iframe class="frame" title="Calculateur pédagogique de loi normale" src="https://normale-mspr.marc-zolghadri.chatgpt.site/" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-<div class="actions"><a class="btn secondary" href="index.html">← Retour à la page d'accueil</a><a class="btn" href="https://normale-mspr.marc-zolghadri.chatgpt.site/" target="_blank" rel="noopener noreferrer">Ouvrir en pleine page ↗</a></div>
+<iframe class="frame" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https://normale-mspr.marc-zolghadri.chatgpt.site/" title="Calculateur pédagogique de loi normale"></iframe>
+<div class="actions"><a class="btn secondary" href="index.html">← Retour à la page d'accueil</a><a class="btn" href="https://normale-mspr.marc-zolghadri.chatgpt.site/" rel="noopener noreferrer" target="_blank">Ouvrir en pleine page ↗</a></div>
 </section>
 </main><footer>SixSigma in ISAE-Supmeca · by MarcZolghadri</footer>
-</body></html>
+<div class="ss-sitebar-bottom"><span>ISAE-Supméca · Six Sigma · Ressources pédagogiques</span><span><a href="index.html">Retour à l’accueil</a>  ·  <a href="#">Haut de page</a></span></div></body></html>

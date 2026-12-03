@@ -1,50 +1,49 @@
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="fr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Arbre de décision pour choisir un test statistique : normalité, comparaison de moyennes, transformation, médianes et Tukey Quick Test.">
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="Arbre de décision pour choisir un test statistique : normalité, comparaison de moyennes, transformation, médianes et Tukey Quick Test." name="description"/>
 <title>Choisir un test | SixSigma in ISAE-Supmeca</title>
-<link rel="stylesheet" href="assets/style.css">
+<link href="assets/style.css" rel="stylesheet"/>
 <style>
 :root{--ink:#17283b;--navy:#102b46;--blue:#226b98;--line:#d7e5ef;--bg:#f4f7fb;--teal:#23769f;--gold:#ab6b28}
 *{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg);font-family:Inter,"Segoe UI",Arial,sans-serif;line-height:1.55}header{background:var(--navy);color:#fff;padding:19px max(21px,calc((100vw - 1120px)/2))}header .brand{font-weight:800;font-size:1.2rem}header small{display:block;color:#c3d6e5}header nav{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}header nav a{color:#eaf4fb;text-decoration:none;padding:7px 10px;border-radius:6px;font-size:.88rem}header nav a:hover,header nav a[aria-current]{background:#27618b}main{max-width:1120px;margin:28px auto;padding:0 20px 70px}.eyebrow{font-size:.77rem;letter-spacing:.11em;text-transform:uppercase;color:#317395;font-weight:800}h1{font-size:clamp(1.7rem,3vw,2.4rem);line-height:1.16;margin:9px 0 12px}h2{font-size:1.35rem;margin:0 0 10px}h3{font-size:1rem;margin:0 0 8px}p{margin:8px 0 12px}.lead{color:#506478;font-size:1.05rem;max-width:850px}.card{background:#fff;border:1px solid #dce5ed;border-radius:14px;padding:24px;margin:18px 0;box-shadow:0 3px 12px #112b4009}label{display:block;font-weight:700;font-size:.91rem;margin:0 0 6px}select{font:inherit;width:100%;min-width:0;background:#fff;color:#203a4d;border:1px solid #aebfcd;border-radius:8px;padding:10px}button,.btn{display:inline-block;cursor:pointer;background:#206a95;color:white;border:0;border-radius:8px;padding:10px 15px;text-decoration:none;font:inherit;font-weight:650}button:hover,.btn:hover{background:#104c73}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #e8ab57;outline-offset:3px}.toolbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:14px 0}.toolbar .field{min-width:0}.toolbar .field[hidden], [hidden]{display:none!important}.warning{border-left:4px solid #be7b2c;padding:12px 15px;background:#fff8ee;border-radius:4px;margin:15px 0}.note{border-left:4px solid #2877a0;padding:12px 15px;background:#ecf5fb;border-radius:4px;margin:15px 0}.start{border:2px solid #bdd7e9;background:#f0f7fc;border-radius:12px;padding:16px;text-align:center;max-width:670px;margin:16px auto;font-weight:650}.arrow-down{height:27px;width:2px;background:#5d95ba;margin:0 auto;position:relative}.arrow-down:after{content:"";position:absolute;bottom:0;left:-5px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:9px solid #5d95ba}.question{text-align:center;background:#dcebf6;border:2px solid #78a8c6;border-radius:14px;font-weight:800;padding:12px;max-width:420px;margin:0 auto 17px}.branch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;position:relative}.branch{background:#fbfdff;border:2px solid #d9e7f0;border-radius:12px;padding:16px;transition:border-color .15s,background .15s;min-height:240px}.branch.current{border-color:#196e9e;background:#edf7fc;box-shadow:0 2px 12px #226b9821}.branch h3{color:#1f5378}.branch-tag{font-size:.78rem;text-transform:uppercase;letter-spacing:.07em;color:#356d8d;font-weight:800;margin-bottom:12px}.branch p{font-size:.91rem}.case{border:1px solid #d5e5ee;background:white;border-radius:8px;padding:10px;margin:10px 0;font-size:.9rem}.case strong{display:block;margin-bottom:3px}.case.selected{background:#e5f2fb;border-color:#79add1}.result{border-left:5px solid #267da7;border-radius:7px;background:#edf6fb;padding:17px;margin:14px 0;min-height:85px}.result strong{color:#164c6e}.result small{display:block;color:#566f7f;margin-top:8px;font-size:.87rem}.pill{display:inline-block;background:#e8f2f9;color:#175b83;padding:3px 8px;border-radius:20px;font-size:.8rem;margin-right:5px}a{color:#16658d}.inset{background:#f7fafc;border:1px solid #dce7ee;border-radius:9px;padding:14px}.other{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.foot{padding:18px;text-align:center;background:#e8eef4;color:#516a7b;font-size:.85rem}ul{padding-left:22px}li{margin:6px 0}@media(max-width:850px){.toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.branch-grid{grid-template-columns:1fr}.branch{min-height:0}}@media(max-width:550px){.toolbar,.other{grid-template-columns:1fr}main{padding:0 13px 50px}.card{padding:16px}header{padding:17px}header nav a{padding:7px} }
 </style>
-</head>
-<body>
-<header><div class="brand">SixSigma in ISAE-Supmeca</div><small>by MarcZolghadri · Ressources pédagogiques</small><nav aria-label="Navigation principale"><a href="index.html">Accueil</a><a href="hypotheses.html">Hypothèses H₀ / Hₐ</a><a href="choisir-test.html" aria-current="page">Choisir un test</a><a href="p-value.html">p-value</a><a href="distributions.html">Distributions</a><a href="niveaux-z.html">Zst &amp; Zlt</a><a href="jmp/index.html">Procédures JMP</a><a href="calculateur-z-defectueux.html">Z ↔ % défectueux</a><a href="loi-normale.html">Loi normale et IC</a></nav></header>
+<link href="assets/site-unifie.css" rel="stylesheet"/></head>
+<body><div class="ss-sitebar"><div class="ss-sitebar-inner"><div class="ss-sitebar-brand"><strong>SixSigma in ISAE-Supméca</strong><span>Ressources pédagogiques · Marc Zolghadri</span></div><nav aria-label="Navigation commune du site" class="ss-sitebar-nav"><a href="index.html">Accueil</a><a href="hypotheses.html">Hypothèses</a><a aria-current="page" href="choisir-test.html">Choisir un test</a><a href="p-value.html">p-value</a><a href="distributions.html">Distributions</a><a href="capabilite.html">Capabilité</a><a href="niveaux-z.html">Zst et Zlt</a><a class="ss-sitebar-feature" href="calculateur-z-defectueux.html">Calculateur Z ↔ %</a><a class="ss-sitebar-feature" href="loi-normale.html">Loi normale et IC</a><a href="maison-qualite.html">Maison de la qualité</a><a href="jmp/index.html">Procédures JMP</a><a class="ss-sitebar-feature" href="tests-moyennes-jsl.html">Scripts JSL</a><a href="data/index.html">Jeux de données</a></nav></div></div>
+<header><div class="brand">SixSigma in ISAE-Supmeca</div><small>by MarcZolghadri · Ressources pédagogiques</small></header>
 <main>
 <div class="eyebrow">Choix des tests · organigramme interactif</div>
 <h1>Choisir un test d’hypothèse</h1>
 <p class="lead">Pour comparer des moyennes, commence par examiner la <strong>normalité</strong>. Choisis ensuite le nombre d’échantillons et le type de plan d'étude. L’arbre ci-dessous reprend la logique du schéma « Hypothesis Tests for Averages ».</p>
-
-<section class="card" aria-labelledby="tree-heading">
+<section aria-labelledby="tree-heading" class="card">
 <h2 id="tree-heading">Arbre de décision pour comparer des moyennes</h2>
 <div class="toolbar">
-<div class="field"><label for="normality">Les données sont-elles normalement distribuées ?</label><select id="normality"><option value="yes">Oui, hypothèse plausible</option><option value="no">Non</option><option value="unsure" selected>Je ne suis pas sûr</option></select></div>
-<div class="field"><label for="groups">Nombre d’échantillons</label><select id="groups"><option value="1">Un échantillon</option><option value="2" selected>Deux échantillons</option><option value="3">Trois ou plus</option></select></div>
+<div class="field"><label for="normality">Les données sont-elles normalement distribuées ?</label><select id="normality"><option value="yes">Oui, hypothèse plausible</option><option value="no">Non</option><option selected="" value="unsure">Je ne suis pas sûr</option></select></div>
+<div class="field"><label for="groups">Nombre d’échantillons</label><select id="groups"><option value="1">Un échantillon</option><option selected="" value="2">Deux échantillons</option><option value="3">Trois ou plus</option></select></div>
 <div class="field" id="paired-field"><label for="paired">Échantillons appariés ?</label><select id="paired"><option value="no">Non, indépendants</option><option value="yes">Oui, appariés</option></select></div>
 <div class="field"><label for="variances">Variances des groupes</label><select id="variances"><option value="unknown">Non vérifiées / inégales</option><option value="equal">Égales, hypothèse justifiée</option></select></div>
 </div>
 <div class="start">Départ : comparer les moyennes d’un ou plusieurs échantillons de mesures</div>
-<div class="arrow-down" aria-hidden="true"></div><div class="question">Les données suivent-elles approximativement une loi normale ?</div>
-<div class="branch-grid" role="group" aria-label="Chemins possibles selon la normalité">
- <article class="branch" data-branch="yes"><div class="branch-tag">Oui · tests paramétriques</div><h3>Choisir selon le nombre d’échantillons</h3>
- <div class="case" data-normal-case="1"><strong>1 échantillon</strong>Test t à un échantillon</div>
- <div class="case" data-normal-case="2"><strong>2 échantillons</strong>Test t de Student ou de Welch ; test t apparié si les données sont liées</div>
- <div class="case" data-normal-case="3"><strong>3 ou plus</strong>ANOVA à un facteur ; ANOVA de Welch si variances inégales</div></article>
- <article class="branch" data-branch="no"><div class="branch-tag">Non · autres méthodes</div><h3>Transformer ou comparer les positions</h3>
- <div class="case"><strong>Transformation des données</strong>Examiner une transformation adaptée, puis vérifier les hypothèses du test choisi</div>
- <div class="case"><strong>Comparaison des médianes / positions</strong>Test des signes, Wilcoxon, Mann–Whitney, Kruskal–Wallis selon le plan</div></article>
- <article class="branch" data-branch="unsure"><div class="branch-tag">Normalité incertaine</div><h3>Examiner et clarifier les hypothèses</h3>
- <div class="case"><strong>Vérifier la normalité</strong>Graphique Q-Q et, si pertinent, Shapiro–Wilk ou Anderson–Darling</div>
- <div class="case"><strong>Tukey’s Quick Test</strong>Test rapide historique de comparaison de position pour <em>deux groupes indépendants</em>, si ses conditions conviennent ; ne teste pas la normalité</div></article>
+<div aria-hidden="true" class="arrow-down"></div><div class="question">Les données suivent-elles approximativement une loi normale ?</div>
+<div aria-label="Chemins possibles selon la normalité" class="branch-grid" role="group">
+<article class="branch" data-branch="yes"><div class="branch-tag">Oui · tests paramétriques</div><h3>Choisir selon le nombre d’échantillons</h3>
+<div class="case" data-normal-case="1"><strong>1 échantillon</strong>Test t à un échantillon</div>
+<div class="case" data-normal-case="2"><strong>2 échantillons</strong>Test t de Student ou de Welch ; test t apparié si les données sont liées</div>
+<div class="case" data-normal-case="3"><strong>3 ou plus</strong>ANOVA à un facteur ; ANOVA de Welch si variances inégales</div></article>
+<article class="branch" data-branch="no"><div class="branch-tag">Non · autres méthodes</div><h3>Transformer ou comparer les positions</h3>
+<div class="case"><strong>Transformation des données</strong>Examiner une transformation adaptée, puis vérifier les hypothèses du test choisi</div>
+<div class="case"><strong>Comparaison des médianes / positions</strong>Test des signes, Wilcoxon, Mann–Whitney, Kruskal–Wallis selon le plan</div></article>
+<article class="branch" data-branch="unsure"><div class="branch-tag">Normalité incertaine</div><h3>Examiner et clarifier les hypothèses</h3>
+<div class="case"><strong>Vérifier la normalité</strong>Graphique Q-Q et, si pertinent, Shapiro–Wilk ou Anderson–Darling</div>
+<div class="case"><strong>Tukey’s Quick Test</strong>Test rapide historique de comparaison de position pour <em>deux groupes indépendants</em>, si ses conditions conviennent ; ne teste pas la normalité</div></article>
 </div>
-<div class="arrow-down" aria-hidden="true"></div>
-<div class="result" id="decision-result" role="status" aria-live="polite"></div>
+<div aria-hidden="true" class="arrow-down"></div>
+<div aria-live="polite" class="result" id="decision-result" role="status"></div>
 <div class="warning"><strong>Précision scientifique :</strong> le Tukey’s Quick Test du schéma est un test non paramétrique de comparaison de deux échantillons indépendants. Il <strong>ne permet pas de décider si une distribution est normale</strong> et ne doit pas être confondu avec le test de comparaisons multiples de Tukey–Kramer, utilisé après une ANOVA. Une normalité incertaine doit être évaluée au regard des données, du plan d’échantillonnage et de la robustesse du test.</div>
 </section>
-
-<section class="card" aria-labelledby="other-heading"><h2 id="other-heading">Autres objectifs statistiques</h2>
+<section aria-labelledby="other-heading" class="card"><h2 id="other-heading">Autres objectifs statistiques</h2>
 <p>La question de normalité en première étape concerne ici la comparaison de <em>moyennes de mesures continues</em>. Pour des proportions, des attributs ou des variances, la sélection suit d’autres règles.</p>
 <div class="other">
 <div class="inset"><h3>Données attributaires et proportions</h3><p>Une proportion : test binomial. Deux proportions indépendantes : test de deux proportions. Deux proportions appariées : McNemar. Plusieurs proportions : test du χ² selon la structure des observations.</p></div>
@@ -81,5 +80,5 @@ q('decision-result').innerHTML='<span class="pill">Branche : '+(n==='yes'?'Norma
 ['normality','groups','paired','variances'].forEach(id=>q(id).addEventListener('change',render));render();
 })();
 </script>
-</body>
+<div class="ss-sitebar-bottom"><span>ISAE-Supméca · Six Sigma · Ressources pédagogiques</span><span><a href="index.html">Retour à l’accueil</a>  ·  <a href="#">Haut de page</a></span></div></body>
 </html>
