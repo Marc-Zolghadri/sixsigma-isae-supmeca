@@ -1,0 +1,273 @@
+/*
+MSA ATTRIBUTS - FORMAT LARGE - JMP 19 Student
+Version 2.0, 06/12/2026
+
+Une ligne = une piece evaluee a une repetition.
+Les memes pieces reviennent pour chaque repetition.
+Colonnes : Part Number | Houria | Ayoub | Cecile | Experts Decision
+Modalites : Accept / Reject.
+
+Ce script LIT les colonnes existantes et ne modifie pas la table.
+Il ne requiert pas de colonne Repetition : les repetitions d'une piece
+sont retrouvees par son identifiant Part Number.
+L'analyse est suspendue si le plan de repetitions est incomplet.
+*/
+Names Default To Here( 1 );
+
+// -------- PARAMETRES A ADAPTER SI NECESSAIRE --------
+nomPiece = "Part Number";
+nomsEleves = {"Houria", "Ayoub", "Cecile"};
+nomStandard = "Experts Decision";
+valAccepte = "Accept";
+valRejete = "Reject";
+nbRepetitionsAttendues = 3;
+nbPiecesAttendu = 30; // avertissement seulement si different
+// ----------------------------------------------------
+
+dt = Current Data Table();
+If( Is Empty( dt ),
+    New Window( "MSA attributs : erreur", Text Box( "Ouvrir la table de donnees avant d'executer le script." ) );
+    Throw( "Aucune table active." );
+);
+
+nomsColonnes = dt << Get Column Names( String );
+colonnesRequises = {nomPiece, nomStandard};
+For( ie = 1, ie <= N Items( nomsEleves ), ie++,
+    Insert Into( colonnesRequises, nomsEleves[ie] )
+);
+For( j = 1, j <= N Items( colonnesRequises ), j++,
+    If( Contains( nomsColonnes, colonnesRequises[j] ) == 0,
+        New Window( "MSA attributs : erreur",
+            Text Box( "Colonne absente : " || colonnesRequises[j] )
+        );
+        Throw( "Colonne absente." );
+    );
+);
+
+n = N Rows( dt );
+If( n == 0, Throw( "Aucune observation." ) );
+
+// Controle des donnees et du plan : aucune transformation de table.
+pieces = {};
+erreurs = {};
+For( i = 1, i <= n, i++,
+    p = Char( Column( dt, nomPiece )[i] );
+    s = Char( Column( dt, nomStandard )[i] );
+    If( p == "" | p == ".",
+        Insert Into( erreurs, "Ligne " || Char( i ) || " : identifiant de piece manquant." )
+    );
+    If( s != valAccepte & s != valRejete,
+        Insert Into( erreurs, "Ligne " || Char( i ) || " : standard inconnu : " || s )
+    );
+    If( Contains( pieces, p ) == 0, Insert Into( pieces, p ) );
+    For( ie = 1, ie <= N Items( nomsEleves ), ie++,
+        d = Char( Column( dt, nomsEleves[ie] )[i] );
+        If( d != valAccepte & d != valRejete,
+            Insert Into( erreurs, "Ligne " || Char( i ) || ", " || nomsEleves[ie] || " : decision inconnue : " || d )
+        );
+    );
+);
+
+np = N Items( pieces );
+ne = N Items( nomsEleves );
+For( ip = 1, ip <= np, ip++,
+    p = pieces[ip];
+    compte = 0;
+    ref = "";
+    For( i = 1, i <= n, i++,
+        If( Char( Column( dt, nomPiece )[i] ) == p,
+            compte++;
+            s = Char( Column( dt, nomStandard )[i] );
+            If( ref == "", ref = s );
+            If( s != ref,
+                Insert Into( erreurs, "Piece " || p || " : standard different entre repetitions." )
+            );
+        );
+    );
+    If( compte != nbRepetitionsAttendues,
+        Insert Into( erreurs, "Piece " || p || " : " || Char( compte ) || " repetition(s), " ||
+            Char( nbRepetitionsAttendues ) || " attendue(s)." )
+    );
+);
+
+If( N Items( erreurs ) > 0,
+    texteErreurs = "Analyse suspendue : verifier les donnees.\!N\!N";
+    For( j = 1, j <= Min( N Items( erreurs ), 40 ), j++,
+        texteErreurs = texteErreurs || "- " || erreurs[j] || "\!N"
+    );
+    If( N Items( erreurs ) > 40,
+        texteErreurs = texteErreurs || "Autres anomalies : " || Char( N Items( erreurs ) - 40 ) || "\!N"
+    );
+    New Window( "MSA attributs : verification du plan", Text Box( texteErreurs ) );
+    Throw( "Plan MSA invalide ou incomplet." );
+);
+
+pct = Function( {a, b},
+    If( b == 0, "Non calculable", Char( Round( 100 * a / b, 0.1 ) ) || " %" )
+);
+
+rapport = "MSA ATTRIBUTS - RAPPORT AUTOMATIQUE (FORMAT LARGE)\!N\!N";
+rapport = rapport || "Table : " || (dt << Get Name) || "\!N";
+rapport = rapport || "Pieces distinctes : " || Char( np ) ||
+    " | Evaluateurs : " || Char( ne ) ||
+    " | Repetitions par piece : " || Char( nbRepetitionsAttendues ) || "\!N";
+rapport = rapport || "Lignes du tableau : " || Char( n ) ||
+    " | Decisions des eleves : " || Char( n * ne ) || "\!N";
+If( np != nbPiecesAttendu,
+    rapport = rapport || "ATTENTION : " || Char( np ) || " pieces trouvees, " || Char( nbPiecesAttendu ) || " attendues.\!N"
+);
+rapport = rapport || "\!NLa repetabilite compte les pieces dont toutes les decisions d'un eleve sont identiques.\!N";
+rapport = rapport || "L'accord complet avec la reference compte les pieces correctes a chaque repetition.\!N";
+rapport = rapport || "Une fausse acceptation est une decision Accept pour une piece de reference Reject.\!N";
+rapport = rapport || "Un faux rejet est une decision Reject pour une piece de reference Accept.\!N\!N";
+
+// Resultats individuels
+For( ie = 1, ie <= ne, ie++,
+    e = nomsEleves[ie];
+    piecesRepetables = 0;
+    piecesJustesToutes = 0;
+    vraiAccepte = 0; // Standard Accept et decision Accept
+    vraiRejete = 0;  // Standard Reject et decision Reject
+    fausseAcceptation = 0;
+    fauxRejet = 0;
+    piecesAvecErreur = {};
+    piecesNonRepetables = {};
+
+    For( ip = 1, ip <= np, ip++,
+        p = pieces[ip];
+        d0 = "";
+        decisionsIdentiques = 1;
+        toutesJustes = 1;
+        For( i = 1, i <= n, i++,
+            If( Char( Column( dt, nomPiece )[i] ) == p,
+                d = Char( Column( dt, e )[i] );
+                s = Char( Column( dt, nomStandard )[i] );
+                If( d0 == "", d0 = d );
+                If( d != d0, decisionsIdentiques = 0 );
+                If( d != s, toutesJustes = 0 );
+                If( s == valAccepte & d == valAccepte, vraiAccepte++ );
+                If( s == valRejete & d == valRejete, vraiRejete++ );
+                If( s == valRejete & d == valAccepte, fausseAcceptation++ );
+                If( s == valAccepte & d == valRejete, fauxRejet++ );
+            );
+        );
+        piecesRepetables += decisionsIdentiques;
+        piecesJustesToutes += toutesJustes;
+        If( !decisionsIdentiques, Insert Into( piecesNonRepetables, p ) );
+        If( !toutesJustes, Insert Into( piecesAvecErreur, p ) );
+    );
+
+    nombreDecisionsJustes = vraiAccepte + vraiRejete;
+    accObs = nombreDecisionsJustes / n;
+    propStdAccept = (vraiAccepte + fauxRejet) / n;
+    propDecAccept = (vraiAccepte + fausseAcceptation) / n;
+    accHasard = propStdAccept * propDecAccept +
+        (1 - propStdAccept) * (1 - propDecAccept);
+    If( Abs( 1 - accHasard ) < 0.0000000001,
+        kappa = "Non calculable (marges constantes)",
+        kappa = Char( Round( (accObs - accHasard) / (1 - accHasard), 0.001 ) )
+    );
+
+    rapport = rapport || "EVALUATEUR : " || e || "\!N";
+    rapport = rapport || "  Repetabilite : " || Char( piecesRepetables ) || "/" || Char( np ) ||
+        " pieces = " || pct( piecesRepetables, np ) || "\!N";
+    rapport = rapport || "  Accord avec reference sur TOUTES les repetitions : " ||
+        Char( piecesJustesToutes ) || "/" || Char( np ) || " = " ||
+        pct( piecesJustesToutes, np ) || "\!N";
+    rapport = rapport || "  Decisions correctes : " || Char( nombreDecisionsJustes ) ||
+        "/" || Char( n ) || " = " || pct( nombreDecisionsJustes, n ) || "\!N";
+    rapport = rapport || "  Kappa contre reference (descriptif) : " || kappa || "\!N";
+    rapport = rapport || "  Fausses acceptations : " || Char( fausseAcceptation ) || "/" ||
+        Char( vraiRejete + fausseAcceptation ) || " = " ||
+        pct( fausseAcceptation, vraiRejete + fausseAcceptation ) || "\!N";
+    rapport = rapport || "  Faux rejets : " || Char( fauxRejet ) || "/" ||
+        Char( vraiAccepte + fauxRejet ) || " = " ||
+        pct( fauxRejet, vraiAccepte + fauxRejet ) || "\!N";
+    If( N Items( piecesNonRepetables ) > 0,
+        rapport = rapport || "  Repetabilite a examiner sur : " ||
+            Concat Items( piecesNonRepetables, ", " ) || "\!N"
+    );
+    If( N Items( piecesAvecErreur ) > 0,
+        rapport = rapport || "  Erreurs par rapport au standard sur : " ||
+            Concat Items( piecesAvecErreur, ", " ) || "\!N"
+    );
+    If( piecesRepetables < np,
+        rapport = rapport || "  Interpretation : certaines pieces recoivent des decisions differentes selon la repetition.\!N",
+        rapport = rapport || "  Interpretation : decisions constantes sur toutes les pieces de cet echantillon.\!N"
+    );
+    If( piecesJustesToutes < np,
+        rapport = rapport || "  Des erreurs de classification existent par rapport au standard.\!N\!N",
+        rapport = rapport || "  Aucune erreur observee par rapport au standard.\!N\!N"
+    );
+);
+
+// Accord entre eleves sur une meme ligne = meme piece, meme repetition.
+unanimiteParLigne = 0;
+For( i = 1, i <= n, i++,
+    premiere = Char( Column( dt, nomsEleves[1] )[i] );
+    accord = 1;
+    For( ie = 2, ie <= ne, ie++,
+        If( Char( Column( dt, nomsEleves[ie] )[i] ) != premiere, accord = 0 )
+    );
+    unanimiteParLigne += accord;
+);
+
+// Accord strict sur les pieces : les 3 eleves et les 3 repetitions.
+piecesUnanimes = 0;
+piecesJustesToutes = 0;
+piecesErreur = {};
+For( ip = 1, ip <= np, ip++,
+    p = pieces[ip];
+    premiere = "";
+    unanime = 1;
+    toutJuste = 1;
+    For( i = 1, i <= n, i++,
+        If( Char( Column( dt, nomPiece )[i] ) == p,
+            s = Char( Column( dt, nomStandard )[i] );
+            For( ie = 1, ie <= ne, ie++,
+                d = Char( Column( dt, nomsEleves[ie] )[i] );
+                If( premiere == "", premiere = d );
+                If( d != premiere, unanime = 0 );
+                If( d != s, toutJuste = 0 );
+            );
+        );
+    );
+    piecesUnanimes += unanime;
+    piecesJustesToutes += toutJuste;
+    If( !toutJuste, Insert Into( piecesErreur, p ) );
+);
+
+rapport = rapport || "SYNTHESE DU SYSTEME\!N";
+rapport = rapport || "  Accord entre les 3 eleves sur une meme repetition : " ||
+    Char( unanimiteParLigne ) || "/" || Char( n ) || " = " ||
+    pct( unanimiteParLigne, n ) || "\!N";
+rapport = rapport || "  Accord strict sur toutes les repetitions et tous les eleves : " ||
+    Char( piecesUnanimes ) || "/" || Char( np ) || " = " ||
+    pct( piecesUnanimes, np ) || "\!N";
+rapport = rapport || "  Pieces classees correctement par TOUS les eleves a TOUTES les repetitions : " ||
+    Char( piecesJustesToutes ) || "/" || Char( np ) || " = " ||
+    pct( piecesJustesToutes, np ) || "\!N";
+If( N Items( piecesErreur ) > 0,
+    rapport = rapport || "  Pieces avec au moins une erreur : " ||
+        Concat Items( piecesErreur, ", " ) || "\!N"
+);
+rapport = rapport || "\!NCONCLUSION GLOBALE\!N";
+If( N Items( piecesErreur ) > 0,
+    rapport = rapport || "Des erreurs existent par rapport a la decision des experts. Identifier leurs causes.\!N",
+    rapport = rapport || "Aucune erreur observee sur cet echantillon. Cela ne garantit pas l'absence d'erreurs futures.\!N"
+);
+If( piecesUnanimes < np,
+    rapport = rapport || "Les eleves ne sont pas unanimes sur toutes les pieces et repetitions.\!N",
+    rapport = rapport || "Les eleves ont ete unanimes sur toutes les pieces et repetitions.\!N"
+);
+rapport = rapport || "Le jugement d'acceptabilite exige des criteres adaptes aux risques industriels.\!N";
+rapport = rapport || "Le Kappa fonde sur les decisions repetees est descriptif : les observations d'une meme piece sont dependantes.\!N";
+rapport = rapport || "La colonne 'Experts Decision' est consideree comme reference externe, non comme un quatrieme eleve.\!N";
+
+New Window( "Rapport MSA attributs - format large",
+    V List Box(
+        Outline Box( "Analyse automatique MSA par attributs",
+            Text Box( rapport )
+        )
+    )
+);
