@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/><meta content="Générateur de plans factoriels, fractionnaires, Taguchi, composites centrés et Box-Behnken." name="description"/><title>Construire un plan d’expériences | SixSigma in ISAE-Supmeca</title><link href="assets/style.css" rel="stylesheet"/><link href="assets/site-unifie.css" rel="stylesheet"/><link href="assets/doe.css" rel="stylesheet"/><script src="assets/doe.js"></script></head><body><div class="ss-sitebar"><div class="ss-sitebar-inner"><div class="ss-sitebar-brand"><strong>SixSigma in ISAE-Supméca</strong><span>Ressources pédagogiques · Marc Zolghadri</span></div><nav aria-label="Navigation commune du site" class="ss-sitebar-nav"><a href="index.html">Accueil</a><a href="hypotheses.html">Hypothèses</a><a href="choisir-test.html">Choisir un test</a><a href="p-value.html">p-value</a><a href="distributions.html">Distributions</a><a href="capabilite.html">Capabilité</a><a href="niveaux-z.html">Zst et Zlt</a><a class="ss-sitebar-feature" href="calculateur-z-defectueux.html">Calculateur Z ↔ %</a><a class="ss-sitebar-feature" href="loi-normale.html">Loi normale et IC</a><a href="maison-qualite.html">Maison de la qualité</a><a aria-current="page" class="ss-sitebar-feature" href="plans-experiences.html">Plans d’expériences</a><a href="jmp/index.html">Procédures JMP</a><a class="ss-sitebar-feature" href="scripts-jsl.html">Scripts JSL</a><a href="data/index.html">Jeux de données</a><a class="ss-sitebar-feature" href="jsl/msa-attributs.html">MSA attributs</a></nav></div></div><header><div class="brand">SixSigma in ISAE-Supmeca</div><small>by MarcZolghadri · Plans d’expériences</small></header><main><nav class="doe-subnav" aria-label="Outils plans d’expériences"><a href="plans-experiences.html">Vue d’ensemble</a><a aria-current="page" href="plans-experiences-generateur.html">1 · Construire le plan</a><a href="plans-experiences-analyse.html">2 · Analyser les résultats</a></nav>
+<div class="eyebrow">Outil 1</div>
+<h1>Construire un plan d’expériences</h1>
+<p class="lead">Choisir le type de plan et les facteurs, puis exporter la matrice d’expériences ou l’envoyer directement vers l’outil d’analyse.</p>
+
+<section class="card"><h2>Type de plan</h2>
+<div class="doe-row">
+<div><label for="type">Plan</label><select id="type">
+<option value="full">Factoriel complet 2^k</option>
+<option value="frac">Factoriel fractionnaire 2^(k−p)</option>
+<option value="taguchi">Table de Taguchi</option>
+<option value="ccd">Composite centré (surface de réponse)</option>
+<option value="bbd">Box-Behnken (surface de réponse)</option>
+</select></div>
+<div><label for="k">Nombre de facteurs k</label><input id="k" type="number" min="2" max="7" value="3"/></div>
+<div id="pBox" hidden><label for="p">Fraction p</label><select id="p"></select></div>
+<div id="tagBox" hidden><label for="tag">Table</label><select id="tag"><option>L4</option><option selected>L8</option><option>L9</option><option>L16</option></select></div>
+<div id="tagColBox" hidden><label for="tagCols">Colonnes utilisées</label><input id="tagCols" type="text" value="1,2,4"/></div>
+<div id="alphaBox" hidden><label for="alpha">Distance axiale α</label><select id="alpha"><option value="rot">Isovariance par rotation</option><option value="face">Faces centrées (α = 1)</option><option value="custom">Valeur libre</option></select></div>
+<div id="alphaCustomBox" hidden><label for="alphaCustom">α</label><input id="alphaCustom" type="number" step="any" min="0.1" value="1.5"/></div>
+<div><label for="n0">Points au centre</label><input id="n0" type="number" min="0" max="20" value="0"/></div>
+<div id="repBox"><label for="rep">Répétitions du plan</label><input id="rep" type="number" min="1" max="5" value="1"/></div>
+</div>
+<div id="genBox" hidden><h3>Générateurs des facteurs ajoutés</h3><p class="doe-small">Chaque facteur ajouté est le produit de facteurs de base. Les générateurs proposés par défaut donnent la meilleure résolution.</p><div class="doe-row" id="gens"></div></div>
+<p><label style="display:inline-flex;gap:8px;align-items:center;font-weight:600"><input id="rand" type="checkbox" checked style="width:auto"/> Ordre des essais aléatoire</label>
+<label style="display:inline-flex;gap:8px;align-items:center;font-weight:600;margin-left:18px"><input id="sortRun" type="checkbox" style="width:auto"/> Afficher dans l’ordre de réalisation</label>
+<button class="secondary" id="reshuffle" type="button">Nouveau tirage</button></p>
+<p class="doe-error" id="err" role="alert"></p>
+</section>
+
+<section class="card"><h2>Facteurs et domaine d’étude</h2>
+<p class="doe-small">Le niveau bas correspond à x = −1 et le niveau haut à x = +1. Pour les tables à trois niveaux (L9), le niveau 2 est au centre du domaine.</p>
+<div class="doe-scroll"><table class="doe-factors"><thead><tr><th>Facteur</th><th>Nom</th><th>Niveau bas (−1)</th><th>Niveau haut (+1)</th><th>Centre u₀</th><th>Pas Δu</th></tr></thead><tbody id="factors"></tbody></table></div>
+</section>
+
+<section class="card"><h2>Caractéristiques du plan</h2>
+<div class="doe-metrics" id="metrics"></div>
+<div id="aliasBox"></div>
+</section>
+
+<section class="card"><h2>Matrice d’expériences</h2>
+<p><button id="csv" type="button">Exporter en CSV</button><button class="secondary" id="copy" type="button">Copier pour un tableur</button><button id="send" type="button">Envoyer vers l’analyse →</button></p>
+<p class="doe-small" id="copyMsg" aria-live="polite"></p>
+<div class="doe-scroll"><table class="doe-table" id="matrix"></table></div>
+<p class="doe-small">Le fichier CSV utilise le point-virgule comme séparateur et la virgule décimale : il s’ouvre directement dans Excel (paramètres français) et s’importe dans JMP.</p>
+</section>
+
+</main><footer>SixSigma in ISAE-Supmeca · by MarcZolghadri · Site pédagogique évolutif</footer><div class="ss-sitebar-bottom"><span>ISAE-Supméca · Six Sigma · Ressources pédagogiques</span><span><a href="index.html">Retour à l’accueil</a> · <a href="#">Haut de page</a></span></div><script>(() => {
+'use strict';
+const D = window.DOE, $ = id => document.getElementById(id);
+const KEY = 'sixsigma-doe-plan';
+let factors = [], perm = null, current = null, lastSig = '';
+const defaultsFactor = i => ({ name: 'Facteur ' + D.LET[i], low: -1, high: 1 });
+
+function kLimits(type) {
+  if (type === 'full') return [2, 7];
+  if (type === 'frac') return [3, 10];
+  if (type === 'ccd') return [2, 5];
+  if (type === 'bbd') return [3, 5];
+  const t = D.TAGUCHI[$('tag').value], n = t.rows()[0].length; return [1, n];
+}
+function syncFactors(k) {
+  while (factors.length < k) factors.push(defaultsFactor(factors.length));
+  const tb = $('factors'); tb.innerHTML = '';
+  for (let i = 0; i < k; i++) {
+    const f = factors[i], tr = document.createElement('tr');
+    tr.innerHTML = `<td><strong>${D.LET[i]}</strong></td><td><input data-i="${i}" data-k="name" value="${D.esc(f.name)}" aria-label="Nom du facteur ${D.LET[i]}"/></td><td><input data-i="${i}" data-k="low" value="${D.fmt(f.low, 6)}" inputmode="decimal" aria-label="Niveau bas ${D.LET[i]}"/></td><td><input data-i="${i}" data-k="high" value="${D.fmt(f.high, 6)}" inputmode="decimal" aria-label="Niveau haut ${D.LET[i]}"/></td><td class="c"></td><td class="h"></td>`;
+    tb.appendChild(tr);
+  }
+  updateCH();
+}
+function updateCH() { [...$('factors').rows].forEach((tr, i) => { const f = factors[i]; tr.querySelector('.c').textContent = D.fmt((f.low + f.high) / 2, 6); tr.querySelector('.h').textContent = D.fmt((f.high - f.low) / 2, 6); }); }
+$('factors').addEventListener('input', e => { const t = e.target, i = +t.dataset.i; if (t.dataset.k === 'name') factors[i].name = t.value; else { const v = D.num(t.value); if (Number.isFinite(v)) factors[i][t.dataset.k] = v; } updateCH(); render(); });
+
+function syncP() {
+  const k = +$('k').value, sel = $('p'), old = +sel.value || 1; sel.innerHTML = '';
+  for (let p = 1; p <= k - 2; p++) sel.insertAdjacentHTML('beforeend', `<option value="${p}">${p} (${2 ** (k - p)} essais)</option>`);
+  sel.value = Math.min(old, k - 2) || 1; syncGens();
+}
+function syncGens() {
+  const k = +$('k').value, p = +$('p').value, nb = k - p, def = D.DEFAULT_GENS[k + '-' + p] || [];
+  $('gens').innerHTML = '';
+  for (let i = 0; i < p; i++) $('gens').insertAdjacentHTML('beforeend', `<div><label for="g${i}">${D.LET[nb + i]} =</label><input id="g${i}" class="gen" type="text" value="${def[i] || ''}" placeholder="ex. ${D.LET.slice(0, Math.min(nb, 3))}"/></div>`);
+}
+function syncUI() {
+  const type = $('type').value;
+  $('pBox').hidden = $('genBox').hidden = type !== 'frac';
+  $('tagBox').hidden = $('tagColBox').hidden = type !== 'taguchi';
+  $('alphaBox').hidden = type !== 'ccd'; $('alphaCustomBox').hidden = type !== 'ccd' || $('alpha').value !== 'custom';
+  $('repBox').hidden = type === 'ccd' || type === 'bbd';
+  const [a, b] = kLimits(type), kk = $('k'); kk.min = a; kk.max = b;
+  if (+kk.value < a) kk.value = a; if (+kk.value > b) kk.value = b;
+}
+function tagDefaultCols() { const t = D.TAGUCHI[$('tag').value]; $('tagCols').value = t.def.slice(0, +$('k').value).join(','); }
+
+function build() {
+  const type = $('type').value, k = +$('k').value, n0 = Math.max(0, Math.round(+$('n0').value || 0)), rep = (type === 'ccd' || type === 'bbd') ? 1 : Math.max(1, Math.round(+$('rep').value || 1));
+  const [a, b] = kLimits(type); if (!(k >= a && k <= b)) throw new Error(`Pour ce plan, k doit être compris entre ${a} et ${b}.`);
+  let base = [], info = { type, k }, levels3 = false;
+  if (type === 'full') { base = D.full2k(k).map(x => ({ x, t: '' })); info.name = `2^${k}`; }
+  else if (type === 'frac') {
+    const p = +$('p').value, words = [...document.querySelectorAll('.gen')].map(i => i.value);
+    const fr = D.fractional(k, p, words);
+    if (fr.resolution < 3) throw new Error('Avec ces générateurs, deux facteurs principaux sont confondus (résolution II). Choisis d’autres générateurs.');
+    base = fr.rows.map(x => ({ x, t: '' })); Object.assign(info, { name: `2^(${k}−${p})`, fr, p });
+  } else if (type === 'taguchi') {
+    const tn = $('tag').value, T = D.TAGUCHI[tn], rows = T.rows(), nc = rows[0].length;
+    const cols = $('tagCols').value.split(/[^0-9]+/).filter(Boolean).map(Number);
+    if (cols.length !== k) throw new Error(`Indique ${k} numéros de colonnes (un par facteur), séparés par des virgules.`);
+    if (cols.some(c => c < 1 || c > nc)) throw new Error(`Les colonnes de ${tn} sont numérotées de 1 à ${nc}.`);
+    if (new Set(cols).size !== cols.length) throw new Error('Chaque colonne ne peut recevoir qu’un seul facteur.');
+    levels3 = T.levels === 3;
+    base = rows.map(r => ({ x: cols.map(c => T.levels === 3 ? r[c - 1] - 2 : (r[c - 1] === 1 ? -1 : 1)), lv: cols.map(c => r[c - 1]), t: '' }));
+    Object.assign(info, { name: tn, tn, cols, T, rowsAll: rows });
+  } else if (type === 'ccd') {
+    const F = 2 ** k, al = $('alpha').value === 'rot' ? F ** 0.25 : $('alpha').value === 'face' ? 1 : D.num($('alphaCustom').value);
+    if (!(al > 0)) throw new Error('α doit être strictement positif.');
+    base = D.ccd(k, al).map(r => ({ x: r.x, t: r.type })); info.alpha = al; info.name = 'Composite centré';
+  } else { base = D.bbd(k).map(r => ({ x: r.x, t: r.type })); info.name = 'Box-Behnken'; }
+  const rows = [];
+  for (let r = 0; r < rep; r++) base.forEach(b => rows.push({ x: b.x.slice(), lv: b.lv, t: b.t || (rep > 1 ? 'Répétition ' + (r + 1) : '') }));
+  for (let i = 0; i < n0; i++) rows.push({ x: Array(k).fill(0), lv: levels3 ? Array(k).fill(2) : null, t: 'Centre' });
+  rows.forEach((r, i) => r.std = i + 1);
+  info.rep = rep; info.n0 = n0; info.levels3 = levels3;
+  return { rows, info };
+}
+
+function render() {
+  const err = $('err'); err.textContent = '';
+  let plan;
+  try { plan = build(); } catch (e) { err.textContent = e.message; $('matrix').innerHTML = ''; $('metrics').innerHTML = ''; $('aliasBox').innerHTML = ''; current = null; return; }
+  const { rows, info } = plan, k = info.k, N = rows.length;
+  const sig = JSON.stringify([info.type, k, N]);
+  if (!perm || perm.length !== N || sig !== lastSig) perm = D.shuffle(N);
+  lastSig = sig;
+  const rand = $('rand').checked; rows.forEach((r, i) => r.order = rand ? perm.indexOf(i) + 1 : i + 1);
+  const F = factors.slice(0, k).map(f => ({ name: f.name || '?', center: (f.low + f.high) / 2, half: (f.high - f.low) / 2 }));
+  current = { rows, info, F };
+  // métriques
+  const nParam = { full: 2 ** k, frac: 2 ** (k - (info.p || 0)), taguchi: null, ccd: 1 + 2 * k + k * (k - 1) / 2, bbd: 1 + 2 * k + k * (k - 1) / 2 }[info.type];
+  let m = `<div class="doe-metric">Plan<b>${D.esc(info.name)}</b></div><div class="doe-metric">Nombre d’essais<b>${N}</b></div>`;
+  if (info.type === 'frac') m += `<div class="doe-metric">Résolution<b>${['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][info.fr.resolution] || info.fr.resolution}</b></div>`;
+  if (info.type === 'ccd') m += `<div class="doe-metric">α<b>${D.fmt(info.alpha, 4)}</b></div>`;
+  if (info.type === 'ccd' || info.type === 'bbd') m += `<div class="doe-metric">Coefficients du modèle quadratique<b>${nParam}</b></div>`;
+  $('metrics').innerHTML = m;
+  // alias, interactions, remarques
+  let al = '';
+  if (info.type === 'frac') {
+    const fr = info.fr, nb = k - info.p;
+    al += `<h3>Relation de définition</h3><p class="doe-chain">I = ${fr.defining.map(w => D.maskName(w, k)).join(' = ')}</p>`;
+    al += `<h3>Contrastes (aliases) des effets principaux et des interactions d’ordre 2</h3><p class="doe-small">Chaque ligne est un contraste estimé : les effets d’une même ligne sont confondus. Les interactions d’ordre supérieur à 3 sont résumées par « … ».</p>`;
+    D.aliasChains(k, fr.sub).forEach(c => { al += `<p class="doe-chain">ℓ = ${c.shown.map(x => D.maskName(x, k)).join(' + ')}${c.hidden ? ' + …' : ''}</p>`; });
+    al += `<p class="doe-small">Facteurs : ${F.map((f, i) => `${D.LET[i]} = ${D.esc(f.name)}`).join(' ; ')}. Facteurs de base : ${D.LET.slice(0, nb).split('').join(', ')}.</p>`;
+  } else if (info.type === 'taguchi' && info.T.levels === 2) {
+    const nc = info.rowsAll[0].length, cols = info.cols;
+    al += `<h3>Interactions entre colonnes (table triangulaire)</h3><p class="doe-small">L’interaction entre les colonnes i et j se lit dans la colonne i ⊕ j. Si une colonne d’interaction reçoit un facteur, cette interaction est confondue avec l’effet de ce facteur.</p><div class="doe-scroll"><table class="doe-table"><tr><th>Interaction</th><th>Colonne</th><th>Contenu de cette colonne</th></tr>`;
+    for (let a = 0; a < cols.length; a++) for (let b = a + 1; b < cols.length; b++) { const c = cols[a] ^ cols[b], who = cols.indexOf(c); al += `<tr${who >= 0 ? ' class="sig"' : ''}><td>${D.LET[a]}×${D.LET[b]} (col. ${cols[a]} × ${cols[b]})</td><td>${c}</td><td>${who >= 0 ? 'confondue avec ' + D.LET[who] + ' (' + D.esc(F[who].name) + ')' : 'libre'}</td></tr>`; }
+    al += `</table></div><p class="doe-small">Table ${info.tn} : ${nc} colonnes à deux niveaux (1 = niveau bas, 2 = niveau haut).</p>`;
+  } else if (info.type === 'taguchi') al += `<p class="note">La table L9 est un plan à trois niveaux : les interactions sont réparties sur plusieurs colonnes et ne peuvent pas être estimées séparément des effets principaux. Utilise-la pour un modèle des effets principaux (éventuellement quadratiques).</p>`;
+  else if (info.type === 'ccd') al += `<p class="note">Les points axiaux sont à ±α en variables codées${info.alpha > 1 ? ', donc <strong>hors du domaine</strong> [bas ; haut] défini dans le tableau des facteurs : vérifie qu’ils sont réalisables' : ''}. Valeur d’isovariance par rotation : α = (2^k)^(1/4).</p>`;
+  else if (info.type === 'bbd') al += `<p class="note">Chaque essai place deux facteurs à ±1 et les autres au centre : le plan n’explore pas les sommets du domaine.</p>`;
+  else al += `<p class="note">Plan complet : tous les effets et toutes les interactions sont estimables séparément.${info.rep > 1 || info.n0 > 0 ? ' Les répétitions et les points au centre fournissent une estimation de l’erreur expérimentale.' : ' Sans répétition ni point au centre, le modèle complet est saturé : l’analyse utilisera la droite de Henry ou la méthode de Lenth.'}</p>`;
+  $('aliasBox').innerHTML = al;
+  // tableau
+  const showType = rows.some(r => r.t);
+  let h = `<thead><tr><th>Essai</th><th>Ordre</th>${showType ? '<th>Type</th>' : ''}${info.type === 'taguchi' ? info.cols.map((c, i) => `<th>${D.LET[i]} (col. ${c})</th>`).join('') : ''}${F.map((f, i) => `<th>${D.LET[i]} codé</th>`).join('')}${F.map(f => `<th>${D.esc(f.name)}</th>`).join('')}<th>Réponse Y</th></tr></thead><tbody>`;
+  const disp = $('sortRun').checked ? [...rows].sort((a, b) => a.order - b.order) : rows;
+  disp.forEach(r => { h += `<tr><td>${r.std}</td><td>${r.order}</td>${showType ? `<td>${D.esc(r.t)}</td>` : ''}${info.type === 'taguchi' ? r.lv.map(v => `<td>${v}</td>`).join('') : ''}${r.x.map(v => `<td class="${v < 0 ? 'neg' : ''}">${D.fmt(v, 4)}</td>`).join('')}${r.x.map((v, i) => `<td>${D.fmt(F[i].center + v * F[i].half, 4)}</td>`).join('')}<td></td></tr>`; });
+  $('matrix').innerHTML = h + '</tbody>';
+}
+
+function tableRows(sep, dec) {
+  const { rows, info, F } = current, showType = rows.some(r => r.t), f = x => dec ? D.csvNum(x) : String(+x.toFixed(6));
+  const head = ['Essai', 'Ordre'].concat(showType ? ['Type'] : [], F.map((_, i) => D.LET[i] + ' codé'), F.map(x => x.name), ['Y']);
+  const disp = $('sortRun').checked ? [...rows].sort((a, b) => a.order - b.order) : rows;
+  const lines = [head.join(sep)].concat(disp.map(r => [r.std, r.order].concat(showType ? [r.t] : [], r.x.map(f), r.x.map((v, i) => f(F[i].center + v * F[i].half)), ['']).join(sep)));
+  return lines.join('\r\n');
+}
+$('csv').onclick = () => { if (!current) return; const blob = new Blob(['﻿' + tableRows(';', true)], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'plan-experiences.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+$('copy').onclick = async () => { if (!current) return; try { await navigator.clipboard.writeText(tableRows('\t', true)); $('copyMsg').textContent = 'Matrice copiée : colle-la dans Excel ou JMP.'; } catch (e) { $('copyMsg').textContent = 'Copie impossible dans ce navigateur : utilise l’export CSV.'; } };
+$('send').onclick = () => {
+  if (!current) return; const { rows, info, F } = current;
+  const disp = [...rows].sort((a, b) => a.order - b.order);
+  const data = { source: info.name, cols: [{ name: 'Essai', role: 'ignore', values: disp.map(r => r.std) }, { name: 'Ordre', role: 'ignore', values: disp.map(r => r.order) }]
+    .concat(F.map((f, i) => ({ name: f.name, role: 'factor', center: f.center, half: f.half || 1, values: disp.map(r => +(f.center + r.x[i] * f.half).toFixed(6)) })), [{ name: 'Y', role: 'response', values: disp.map(() => '') }]) };
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { alertMsg('Stockage local indisponible : exporte le CSV puis colle-le dans l’analyse.'); return; }
+  location.href = 'plans-experiences-analyse.html#depuis-generateur';
+};
+function alertMsg(t) { $('copyMsg').textContent = t; }
+
+$('type').addEventListener('change', () => { const t = $('type').value; $('n0').value = (t === 'ccd' || t === 'bbd') ? 3 : 0; syncUI(); if (t === 'frac') { if (+$('k').value < 4) $('k').value = 4; syncP(); } if (t === 'taguchi') tagDefaultCols(); syncFactors(+$('k').value); render(); });
+$('k').addEventListener('input', () => { const t = $('type').value, [a, b] = kLimits(t), k = +$('k').value; if (!(k >= a && k <= b)) { render(); return; } if (t === 'frac') syncP(); if (t === 'taguchi') tagDefaultCols(); syncFactors(k); render(); });
+$('p').addEventListener('change', () => { syncGens(); render(); });
+$('tag').addEventListener('change', () => { syncUI(); tagDefaultCols(); syncFactors(+$('k').value); render(); });
+$('alpha').addEventListener('change', () => { syncUI(); render(); });
+['tagCols', 'alphaCustom', 'n0', 'rep'].forEach(id => $(id).addEventListener('input', render));
+$('gens').addEventListener('input', render);
+$('rand').addEventListener('change', render); $('sortRun').addEventListener('change', render);
+$('reshuffle').onclick = () => { perm = null; lastSig = ''; render(); };
+syncUI(); syncFactors(+$('k').value); render();
+})();
+</script></body></html>
