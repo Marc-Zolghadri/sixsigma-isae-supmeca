@@ -17,3 +17,9 @@ Site statique adapté à GitHub Pages. Contient le site Six Sigma initial et un 
 
 ## Remarques scientifiques
 Le PowerPoint comporte des passages imprécis (p-value et normalité, formulation de la significativité, effets causaux, test de Kruskal-Wallis, confusion possible sur le sens de certains tests). Les fiches avertissent de ces limites et ne valident pas aveuglément ces assertions.
+
+## Plans d’expériences
+- `plans-experiences.html` : page d’entrée (démarche, notations de Goupy).
+- `plans-experiences-generateur.html` : plans 2^k, 2^(k−p) (générateurs, alias, résolution), tables de Taguchi L4/L8/L9/L16, composites centrés, Box-Behnken, export CSV.
+- `plans-experiences-analyse.html` : effets, interactions, ANOVA, Pareto, droite de Henry (Lenth), résidus, prédiction, isoréponses, point stationnaire, optimisation.
+- Moteur de calcul et graphiques partagés : `assets/doe.js` ; styles : `assets/doe.css`. Aucune dépendance externe.
