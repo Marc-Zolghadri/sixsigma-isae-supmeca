@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1" name="viewport"/><meta content="Effets, interactions, ANOVA, Pareto, droite de Henry, isoréponses et optimisation." name="description"/><title>Analyser un plan d’expériences | SixSigma in ISAE-Supmeca</title><link href="assets/style.css" rel="stylesheet"/><link href="assets/site-unifie.css" rel="stylesheet"/><link href="assets/doe.css" rel="stylesheet"/><script src="assets/doe.js"></script></head><body><div class="ss-sitebar"><div class="ss-sitebar-inner"><div class="ss-sitebar-brand"><strong>SixSigma in ISAE-Supméca</strong><span>Ressources pédagogiques · Marc Zolghadri</span></div><nav aria-label="Navigation commune du site" class="ss-sitebar-nav"><a href="index.html">Accueil</a><a href="hypotheses.html">Hypothèses</a><a href="choisir-test.html">Choisir un test</a><a href="p-value.html">p-value</a><a href="distributions.html">Distributions</a><a href="capabilite.html">Capabilité</a><a href="niveaux-z.html">Zst et Zlt</a><a class="ss-sitebar-feature" href="calculateur-z-defectueux.html">Calculateur Z ↔ %</a><a class="ss-sitebar-feature" href="loi-normale.html">Loi normale et IC</a><a href="maison-qualite.html">Maison de la qualité</a><a aria-current="page" class="ss-sitebar-feature" href="plans-experiences.html">Plans d’expériences</a><a href="jmp/index.html">Procédures JMP</a><a class="ss-sitebar-feature" href="scripts-jsl.html">Scripts JSL</a><a href="data/index.html">Jeux de données</a><a class="ss-sitebar-feature" href="jsl/msa-attributs.html">MSA attributs</a></nav></div></div><header><div class="brand">SixSigma in ISAE-Supmeca</div><small>by MarcZolghadri · Plans d’expériences</small></header><main><nav class="doe-subnav" aria-label="Outils plans d’expériences"><a href="plans-experiences.html">Vue d’ensemble</a><a href="plans-experiences-generateur.html">1 · Construire le plan</a><a aria-current="page" href="plans-experiences-analyse.html">2 · Analyser les résultats</a></nav>
+<div class="eyebrow">Outil 2</div>
+<h1>Analyser les résultats d’un plan d’expériences</h1>
+<p class="lead">Saisir ou coller les essais et les réponses mesurées, choisir le modèle, puis lire les effets, l’analyse de la variance et les graphiques.</p>
+
+<section class="card"><h2>Données</h2>
+<p><button class="secondary" id="ex1" type="button">Exemple : catapulte, plan 2³ répété</button><button class="secondary" id="ex2" type="button">Exemple : catapulte, composite centré</button><button class="secondary" id="pasteBtn" type="button">Coller depuis un tableur</button><button class="secondary" id="clear" type="button">Vider</button></p>
+<p class="doe-small">Les exemples utilisent des <strong>données fictives</strong>, créées pour illustrer l’outil.</p>
+<div id="pasteBox" hidden><label for="pasteArea">Colle ici le tableau (première ligne = noms des colonnes ; tabulation, point-virgule ou virgule comme séparateur)</label><textarea id="pasteArea"></textarea><p><button id="pasteGo" type="button">Importer</button><button class="secondary" id="pasteCancel" type="button">Annuler</button></p></div>
+<p class="note" id="fromGen" hidden>Plan reçu du générateur, dans l’ordre de réalisation des essais. Complète la colonne Y avec les réponses mesurées : l’analyse se met à jour au fur et à mesure.</p>
+<p class="doe-small">Rôle de chaque colonne : <strong>Facteur</strong>, <strong>Réponse</strong> ou <strong>Ignorée</strong>. Pour chaque facteur, la ligne « codage » donne le centre u₀ et le pas Δu utilisés pour x = (u − u₀)/Δu. Un facteur qualitatif à deux modalités est codé −1 et +1 (ordre alphabétique).</p>
+<div class="doe-scroll"><table class="doe-grid" id="grid"></table></div>
+<p><button class="secondary" id="addRow" type="button">+ Ligne</button><button class="secondary" id="delRow" type="button">− Dernière ligne</button><button class="secondary" id="addCol" type="button">+ Colonne</button><button class="secondary" id="delCol" type="button">− Dernière colonne</button><button class="secondary" id="recode" type="button">Recalculer le codage (min / max)</button></p>
+</section>
+
+<section class="card"><h2>Modèle</h2>
+<div class="doe-row">
+<div><label for="resp">Réponse analysée</label><select id="resp"></select></div>
+<div><label for="mode">Modèle</label><select id="mode"><option value="main">Effets principaux</option><option value="int2" selected>Effets principaux + interactions d’ordre 2</option><option value="full">Toutes les interactions</option><option value="quad">Quadratique (surface de réponse)</option></select></div>
+<div><label for="alpha">Risque α</label><select id="alpha"><option value="0.01">1 %</option><option value="0.05" selected>5 %</option><option value="0.1">10 %</option></select></div>
+</div>
+<p class="doe-small">Décoche un terme pour le retirer du modèle : sa variation rejoint alors les résidus. Les termes confondus avec un terme déjà présent (plans fractionnaires) sont écartés automatiquement.</p>
+<div id="terms" class="doe-row" style="gap:6px 16px"></div>
+<p class="doe-error" id="err" role="alert"></p>
+</section>
+
+<div id="out">
+<section class="card"><h2>Coefficients et effets</h2><div class="doe-metrics" id="metrics"></div><div class="doe-scroll"><table class="doe-table" id="coefs"></table></div><div id="aliasNote"></div><div id="coefNote"></div></section>
+<section class="card"><h2>Analyse de la variance</h2><div class="doe-scroll"><table class="doe-table" id="anova"></table></div><div id="anovaNote"></div></section>
+<section class="card"><h2>Diagramme de Pareto et droite de Henry</h2><div id="pareto"></div><div id="daniel"></div><p class="doe-small">Sur la droite de Henry (diagramme de Daniel), les effets inactifs s’alignent sur la droite de pente fixée par le pseudo-écart-type de Lenth (PSE). Les effets qui s’en écartent nettement sont probablement actifs.</p></section>
+<section class="card"><h2>Graphes des effets et des interactions</h2><h3>Effets principaux (moyennes observées)</h3><div id="mainfx"></div>
+<h3>Interaction</h3><div class="doe-row"><div><label for="ia">Facteur en abscisse</label><select id="ia"></select></div><div><label for="ib">Facteur des courbes</label><select id="ib"></select></div></div><div id="inter"></div><p class="doe-small">Valeurs prédites par le modèle aux niveaux −1 et +1, les autres facteurs étant fixés au centre. Des droites non parallèles traduisent une interaction.</p></section>
+<section class="card" id="resBox"><h2>Résidus</h2><div class="doe-two"><div id="resid"></div><div id="obspred"></div></div><p class="doe-small">Les résidus ne doivent montrer ni tendance ni forme en entonnoir. Survole un point pour voir le numéro de l’essai.</p></section>
+<section class="card" id="iso"><h2>Prédiction, isoréponses et optimisation</h2>
+<h3>Réglage des facteurs</h3><p class="doe-small">Ces réglages servent à la prédiction et fixent les facteurs qui ne sont pas représentés sur les isoréponses.</p><div id="sliders"></div>
+<div class="doe-metrics" id="pred"></div>
+<div id="isoWrap"><h3>Courbes isoréponses</h3><div class="doe-row"><div><label for="cx">Abscisse</label><select id="cx"></select></div><div><label for="cy">Ordonnée</label><select id="cy"></select></div></div><div id="contour"></div><div id="station"></div></div>
+<h3>Recherche du meilleur réglage dans le domaine étudié</h3>
+<div class="doe-row"><div><label for="goal">Objectif</label><select id="goal"><option value="max">Maximiser la réponse</option><option value="min">Minimiser la réponse</option><option value="target">Atteindre une cible</option></select></div><div id="targetBox" hidden><label for="target">Valeur cible</label><input id="target" type="number" step="any" value="300"/></div><div><button id="optim" type="button">Chercher</button></div></div>
+<div id="optOut"></div>
+</section>
+</div>
+
+</main><footer>SixSigma in ISAE-Supmeca · by MarcZolghadri · Site pédagogique évolutif</footer><div class="ss-sitebar-bottom"><span>ISAE-Supméca · Six Sigma · Ressources pédagogiques</span><span><a href="index.html">Retour à l’accueil</a> · <a href="#">Haut de page</a></span></div><script>(() => {
+'use strict';
+const D = window.DOE, $ = id => document.getElementById(id), KEY = 'sixsigma-doe-plan';
+let cols = [], unchecked = new Set(), termSig = '', setting = [], model = null, timer = null;
+
+const EX1 = { cols: ['Angle de butée (°)', 'Position de l’élastique (trou)', 'Masse de la balle (g)', 'Distance (cm)'], data: [[150,1,10,193.1],[170,1,10,237.6],[150,3,10,271.2],[170,3,10,355.7],[150,1,20,162.2],[170,1,20,210.4],[150,3,20,239.6],[170,3,20,333.5],[150,1,10,186.8],[170,1,10,241.3],[150,3,10,272.4],[170,3,10,357.9],[150,1,20,164.2],[170,1,20,209.1],[150,3,20,240.3],[170,3,20,331.6]], mode: 'full' };
+const EX2 = { cols: ['Angle de butée (°)', 'Hauteur du pivot (cm)', 'Distance (cm)'], data: [[150,16,223.1],[170,16,243.2],[150,24,265.9],[170,24,318.4],[145.86,20,223.2],[174.14,20,277.6],[160,14.34,236.4],[160,25.66,317.2],[160,20,300.6],[160,20,297.8],[160,20,301.7],[160,20,299.6]], coding: [[160, 10], [20, 4]], mode: 'quad' };
+
+/* ---------- Données ---------- */
+const nRows = () => Math.max(0, ...cols.map(c => c.values.length));
+function guessCoding(c) {
+  const v = c.values.map(D.num).filter(Number.isFinite);
+  if (v.length) { const a = Math.min(...v), b = Math.max(...v); c.center = (a + b) / 2; c.half = (b - a) / 2 || 1; } else { c.center = 0; c.half = 1; }
+}
+function guessRole(name, i, n, values) {
+  if (/^(essai|ordre|run|order|n°|no|num|type|bloc)/i.test(name.trim()) || /cod[ée]/i.test(name)) return 'ignore';
+  if (i === n - 1) return 'response';
+  const nums = values.filter(v => String(v).trim() !== '').map(D.num);
+  if (nums.some(x => !Number.isFinite(x)) && new Set(values.filter(v => String(v).trim() !== '')).size !== 2) return 'ignore';
+  return 'factor';
+}
+function loadTable(head, rows, opts = {}) {
+  cols = head.map((name, j) => ({ name, values: rows.map(r => r[j] == null ? '' : String(r[j])) }));
+  cols.forEach((c, j) => { c.role = guessRole(c.name, j, cols.length, c.values); guessCoding(c); if (opts.coding && opts.coding[j]) [c.center, c.half] = opts.coding[j]; });
+  if (opts.mode) $('mode').value = opts.mode;
+  unchecked.clear(); termSig = ''; setting = []; renderGrid(); schedule(0);
+}
+function renderGrid() {
+  const n = nRows(); let h = '<thead><tr><th>#</th>' + cols.map((c, j) => `<th><input class="name" data-j="${j}" data-f="name" value="${D.esc(c.name)}" aria-label="Nom de la colonne ${j + 1}"/></th>`).join('') + '</tr>';
+  h += '<tr><th></th>' + cols.map((c, j) => `<th><select data-j="${j}" data-f="role" aria-label="Rôle de la colonne ${j + 1}"><option value="factor"${c.role === 'factor' ? ' selected' : ''}>Facteur</option><option value="response"${c.role === 'response' ? ' selected' : ''}>Réponse</option><option value="ignore"${c.role === 'ignore' ? ' selected' : ''}>Ignorée</option></select></th>`).join('') + '</tr>';
+  h += '<tr class="coding"><td>codage</td>' + cols.map((c, j) => c.role === 'factor' ? `<td>u₀ <input data-j="${j}" data-f="center" value="${D.fmt(c.center, 6)}" aria-label="Centre"/><br/>Δu <input data-j="${j}" data-f="half" value="${D.fmt(c.half, 6)}" aria-label="Pas"/></td>` : '<td></td>').join('') + '</tr></thead><tbody>';
+  for (let i = 0; i < n; i++) h += `<tr><td>${i + 1}</td>` + cols.map((c, j) => `<td><input data-j="${j}" data-i="${i}" value="${D.esc(c.values[i] ?? '')}" aria-label="Ligne ${i + 1}, ${D.esc(c.name)}"/></td>`).join('') + '</tr>';
+  $('grid').innerHTML = h + '</tbody>';
+}
+$('grid').addEventListener('input', e => {
+  const t = e.target, j = +t.dataset.j, c = cols[j]; if (!c) return;
+  if (t.dataset.i !== undefined) { c.values[+t.dataset.i] = t.value; }
+  else if (t.dataset.f === 'name') c.name = t.value;
+  else if (t.dataset.f === 'center' || t.dataset.f === 'half') { const v = D.num(t.value); if (Number.isFinite(v)) c[t.dataset.f] = v; }
+  schedule();
+});
+$('grid').addEventListener('change', e => { const t = e.target; if (t.dataset.f === 'role') { cols[+t.dataset.j].role = t.value; if (t.value === 'factor') guessCoding(cols[+t.dataset.j]); renderGrid(); schedule(0); } });
+$('grid').addEventListener('paste', e => { // collage multi-cellules dans la grille
+  const t = e.target; if (t.dataset.i === undefined) return; const txt = (e.clipboardData || window.clipboardData).getData('text'); if (!/[\t\n]/.test(txt)) return;
+  e.preventDefault(); const lines = txt.replace(/\r/g, '').split('\n').filter((l, k, a) => l !== '' || k < a.length - 1), i0 = +t.dataset.i, j0 = +t.dataset.j;
+  lines.forEach((l, a) => l.split('\t').forEach((v, b) => { const c = cols[j0 + b]; if (c) c.values[i0 + a] = v.trim(); }));
+  cols.forEach(c => { while (c.values.length < nRows()) c.values.push(''); }); renderGrid(); schedule(0);
+});
+$('addRow').onclick = () => { cols.forEach(c => c.values.push('')); renderGrid(); };
+$('delRow').onclick = () => { cols.forEach(c => c.values.pop()); renderGrid(); schedule(0); };
+$('addCol').onclick = () => { cols.push({ name: 'Colonne ' + (cols.length + 1), role: 'ignore', center: 0, half: 1, values: Array(nRows()).fill('') }); renderGrid(); };
+$('delCol').onclick = () => { cols.pop(); renderGrid(); schedule(0); };
+$('recode').onclick = () => { cols.forEach(c => { if (c.role === 'factor') guessCoding(c); }); renderGrid(); schedule(0); };
+$('clear').onclick = () => { loadTable(['Facteur A', 'Facteur B', 'Y'], Array.from({ length: 4 }, () => ['', '', ''])); };
+$('ex1').onclick = () => { $('fromGen').hidden = true; loadTable(EX1.cols, EX1.data, { mode: EX1.mode }); };
+$('ex2').onclick = () => { $('fromGen').hidden = true; loadTable(EX2.cols, EX2.data, { coding: EX2.coding, mode: EX2.mode }); };
+$('pasteBtn').onclick = () => { $('pasteBox').hidden = false; $('pasteArea').focus(); };
+$('pasteCancel').onclick = () => { $('pasteBox').hidden = true; };
+$('pasteGo').onclick = () => {
+  const lines = $('pasteArea').value.replace(/\r/g, '').split('\n').filter(l => l.trim() !== ''); if (lines.length < 2) return;
+  const sep = lines[0].includes('\t') ? '\t' : lines[0].includes(';') ? ';' : ',';
+  const split = l => l.split(sep).map(s => s.trim().replace(/^"(.*)"$/, '$1'));
+  const head = split(lines[0]), rows = lines.slice(1).map(split);
+  $('pasteBox').hidden = true; $('fromGen').hidden = true; loadTable(head, rows);
+};
+['mode', 'alpha', 'resp'].forEach(id => $(id).addEventListener('change', () => schedule(0)));
+$('terms').addEventListener('change', e => { const t = e.target; if (t.checked) unchecked.delete(t.value); else unchecked.add(t.value); schedule(0); });
+function schedule(ms = 350) { clearTimeout(timer); timer = setTimeout(analyse, ms); }
+
+/* ---------- Analyse ---------- */
+function prepare() {
+  const F = cols.filter(c => c.role === 'factor'), R = cols.filter(c => c.role === 'response');
+  const rs = $('resp'), prev = rs.value; rs.innerHTML = R.map(c => `<option>${D.esc(c.name)}</option>`).join(''); if (R.some(c => c.name === prev)) rs.value = prev;
+  if (!F.length) throw new Error('Indique au moins une colonne de rôle « Facteur ».');
+  if (!R.length) throw new Error('Indique une colonne de rôle « Réponse ».');
+  const Rc = R.find(c => c.name === rs.value) || R[0];
+  F.forEach(c => { c.cat = null; const vals = c.values.filter(v => String(v).trim() !== ''); if (vals.some(v => !Number.isFinite(D.num(v)))) { const lv = [...new Set(vals)].sort((a, b) => a.localeCompare(b, 'fr')); if (lv.length !== 2) throw new Error(`Le facteur « ${c.name} » contient du texte : un facteur qualitatif doit avoir exactement deux modalités.`); c.cat = lv; } });
+  F.forEach(c => { if (!c.cat && !(c.half > 0 || c.half < 0)) throw new Error(`Le pas Δu du facteur « ${c.name} » doit être non nul.`); });
+  const X = [], y = [], idx = []; let skipped = 0;
+  for (let i = 0; i < nRows(); i++) {
+    const yv = D.num(Rc.values[i]); const x = F.map(c => { const v = c.values[i]; if (c.cat) return v === c.cat[0] ? -1 : v === c.cat[1] ? 1 : NaN; return (D.num(v) - c.center) / c.half; });
+    const empty = F.every(c => String(c.values[i] ?? '').trim() === '') && String(Rc.values[i] ?? '').trim() === '';
+    if (empty) continue;
+    if (!Number.isFinite(yv) || x.some(v => !Number.isFinite(v))) { skipped++; continue; }
+    X.push(x); y.push(yv); idx.push(i + 1);
+  }
+  return { F, Rc, X, y, idx, skipped };
+}
+const lab = (F, i) => D.LET[i];
+const natural = (c, x) => c.cat ? (x < 0 ? c.cat[0] : c.cat[1]) : c.center + x * c.half;
+const fmtNat = (c, x) => c.cat ? (Math.abs(x) < 0.5 ? 'centre' : natural(c, x)) : D.fmt(natural(c, x), 4);
+
+function analyse() {
+  $('err').textContent = ''; let P;
+  try { P = prepare(); } catch (e) { $('err').textContent = e.message; $('out').hidden = true; return; }
+  const { F, Rc, X, y, idx, skipped } = P, k = F.length, labels = F.map((_, i) => lab(F, i));
+  if (y.length < 2) { $('err').textContent = `Complète la réponse « ${Rc.name} » pour au moins deux essais${skipped ? ` (${skipped} ligne(s) incomplète(s) ignorée(s))` : ''}.`; $('out').hidden = true; return; }
+  const nLevels = F.map((_, j) => new Set(X.map(x => x[j].toFixed(6))).size);
+  let mode = $('mode').value; if (mode === 'full' && k > 7) mode = 'int2';
+  const all = D.buildTerms(k, nLevels, mode), sig = mode + '|' + k + '|' + nLevels.join(',');
+  if (sig !== termSig) { unchecked.clear(); termSig = sig; }
+  $('terms').innerHTML = all.map(t => { const nm = D.termName(t, labels); return `<label style="display:inline-flex;gap:5px;align-items:center;font-weight:600;margin:0"><input type="checkbox" value="${nm}" ${unchecked.has(nm) ? '' : 'checked'} style="width:auto"/> ${nm}</label>`; }).join('');
+  const terms = all.filter(t => !unchecked.has(D.termName(t, labels)));
+  const fit = D.fit(X, y, terms);
+  if (fit.error) { $('err').textContent = fit.error; $('out').hidden = true; return; }
+  if (mode === 'quad' && nLevels.every(n => n < 3)) $('err').textContent = 'Le modèle quadratique demande au moins trois niveaux par facteur (points au centre, points axiaux…). Les termes carrés ont été omis.';
+  $('out').hidden = false;
+  const alpha = +$('alpha').value, legend = F.map((c, i) => `${labels[i]} = ${D.esc(c.name)}`).join(' ; ');
+  model = { F, Rc, X, y, idx, fit, labels, k, nLevels, mode, alpha };
+  // métriques
+  const s = Math.sqrt(fit.MSE);
+  $('metrics').innerHTML = `<div class="doe-metric">Essais utilisés<b>${fit.n}</b></div><div class="doe-metric">Coefficients estimés<b>${fit.p}</b></div><div class="doe-metric">ddl des résidus<b>${fit.dfE}</b></div><div class="doe-metric">R²<b>${D.fmt(fit.R2 * 100, 2)} %</b></div><div class="doe-metric">R² ajusté<b>${fit.dfE > 0 ? D.fmt(fit.R2adj * 100, 2) + ' %' : '—'}</b></div><div class="doe-metric">Écart-type résiduel s<b>${fit.dfE > 0 ? D.fmt(s, 4) : '—'}</b></div>`;
+  // coefficients
+  const lenth = fit.dfE === 0 && fit.ME;
+  let h = `<thead><tr><th>Terme</th><th>Coefficient</th><th>Effet 2aᵢ (haut − bas)</th>${fit.dfE > 0 ? '<th>Écart-type</th><th>t</th><th>p-value</th>' : lenth ? '<th>Actif (Lenth)</th>' : ''}</tr></thead><tbody>`;
+  fit.beta.forEach((b, j) => {
+    const t = j ? fit.kept[j - 1] : null, nm = j ? D.termName(t, labels) : 'Moyenne a₀', isSig = j && (fit.dfE > 0 ? fit.pv[j] < alpha : lenth ? Math.abs(b) > fit.ME : false);
+    h += `<tr class="${isSig ? 'sig' : ''}"><td>${nm}</td><td class="${b < 0 ? 'neg' : ''}">${D.fmt(b, 4)}</td><td>${j && !t.sq ? D.fmt(2 * b, 4) : '—'}</td>${fit.dfE > 0 ? `<td>${D.fmt(fit.se[j], 4)}</td><td>${D.fmt(fit.t[j], 3)}</td><td>${D.fmtP(fit.pv[j])}</td>` : lenth ? `<td>${j ? (isSig ? 'oui' : 'non') : ''}</td>` : ''}</tr>`;
+  });
+  fit.aliased.forEach(a => { h += `<tr class="alias"><td>${D.termName(a.t, labels)}</td><td colspan="5">${a.with ? 'confondu avec ' + (a.with.s < 0 ? '−' : '') + (a.with.mean ? 'la moyenne' : D.termName(a.with.t, labels)) : 'non estimable : combinaison d’autres termes du modèle'}</td></tr>`; });
+  $('coefs').innerHTML = h + '</tbody>';
+  $('aliasNote').innerHTML = `<p class="doe-small">${legend}. Coefficients en variables codées. Les lignes surlignées sont significatives au risque α = ${D.fmt(alpha * 100, 0)} %.</p>`;
+  let note = '';
+  if (fit.dfE === 0) note = `<p class="warning">Modèle saturé : il n’y a plus de degré de liberté pour estimer l’erreur, donc ni écart-type ni p-value. ${lenth ? `La méthode de Lenth donne PSE = ${D.fmt(fit.PSE, 4)} et une marge ME = ${D.fmt(fit.ME, 4)} : un coefficient dont la valeur absolue dépasse ME est jugé actif. ` : ''}Pour obtenir des tests, retire les termes négligeables (souvent les interactions d’ordre élevé) ou ajoute des répétitions ou des points au centre.</p>`;
+  if (skipped) note += `<p class="doe-small">${skipped} ligne(s) incomplète(s) ignorée(s).</p>`;
+  $('coefNote').innerHTML = note;
+  // ANOVA
+  const row = (n, df, ss, f, p) => `<tr><td>${n}</td><td>${df}</td><td>${D.fmt(ss, 4)}</td><td>${df > 0 ? D.fmt(ss / df, 4) : '—'}</td><td>${f != null && Number.isFinite(f) ? D.fmt(f, 3) : ''}</td><td>${p != null && Number.isFinite(p) ? D.fmtP(p) : ''}</td></tr>`;
+  let A = '<thead><tr><th>Source</th><th>ddl</th><th>Somme des carrés</th><th>Carré moyen</th><th>F</th><th>p-value</th></tr></thead><tbody>';
+  A += row('Modèle', fit.dfR, fit.SSR, fit.F, fit.pF) + row('Résidus', fit.dfE, fit.SSE);
+  if (fit.dfPE > 0 && fit.dfLOF > 0) A += row('&nbsp;&nbsp;Manque d’ajustement', fit.dfLOF, fit.SSLOF, fit.FLOF, fit.pLOF) + row('&nbsp;&nbsp;Erreur pure', fit.dfPE, fit.SSPE);
+  else if (fit.dfPE > 0) A += row('&nbsp;&nbsp;dont erreur pure', fit.dfPE, fit.SSPE);
+  A += row('Total', fit.n - 1, fit.SST) + '</tbody>';
+  $('anova').innerHTML = A;
+  let an = '';
+  if (Number.isFinite(fit.pF)) an += `<p>${fit.pF < alpha ? `p-value du modèle ${D.fmtP(fit.pF)} < α : le modèle explique une part significative de la variation de la réponse.` : `p-value du modèle ${D.fmtP(fit.pF)} ≥ α : on ne peut pas conclure que le modèle explique la variation de la réponse.`}</p>`;
+  if (Number.isFinite(fit.pLOF)) an += `<p>${fit.pLOF < alpha ? `<strong>Manque d’ajustement significatif</strong> (p = ${D.fmtP(fit.pLOF)}) : le modèle ne décrit pas correctement la réponse dans le domaine. Essaie un modèle plus riche (interactions, termes carrés).` : `Manque d’ajustement non significatif (p = ${D.fmtP(fit.pLOF)}) : rien n’indique que le modèle soit inadapté.`}</p>`;
+  $('anovaNote').innerHTML = an;
+  // Pareto & Daniel
+  const effs = fit.kept.map((t, j) => ({ name: D.termName(t, labels), v: fit.beta[j + 1], t: fit.t[j + 1], p: fit.pv[j + 1] }));
+  if (effs.length) {
+    if (fit.dfE > 0) { const tc = D.tInv(alpha, fit.dfE); $('pareto').innerHTML = D.svgPareto(effs.map(e => ({ name: e.name, v: Math.abs(e.t), sig: e.p < alpha })).sort((a, b) => b.v - a.v), tc, `t critique = ${D.fmt(tc, 3)}`, '|t| (effet standardisé)'); }
+    else $('pareto').innerHTML = D.svgPareto(effs.map(e => ({ name: e.name, v: Math.abs(e.v), sig: lenth && Math.abs(e.v) > fit.ME })).sort((a, b) => b.v - a.v), lenth ? fit.ME : 0, lenth ? `ME de Lenth = ${D.fmt(fit.ME, 3)}` : '', '|coefficient|');
+  } else $('pareto').innerHTML = '';
+  $('daniel').innerHTML = effs.length >= 3 ? D.svgDaniel(effs.map(e => ({ name: e.name, v: e.v })), fit.PSE) : '';
+  // effets principaux (moyennes observées)
+  const panels = F.map((c, j) => { const g = new Map(); X.forEach((x, i) => { const key = x[j].toFixed(6); if (!g.has(key)) g.set(key, { x: x[j], s: 0, n: 0 }); const o = g.get(key); o.s += y[i]; o.n++; });
+    return { name: `${labels[j]} : ${c.name}`, pts: [...g.values()].sort((a, b) => a.x - b.x).map(o => ({ x: o.x, y: o.s / o.n, n: o.n, label: String(fmtNat(c, o.x)) })) }; });
+  $('mainfx').innerHTML = D.svgMainEffects(panels, Rc.name);
+  // interactions
+  const ia = $('ia'), ib = $('ib'), pa = ia.value, pb = ib.value;
+  ia.innerHTML = ib.innerHTML = F.map((c, j) => `<option value="${j}">${labels[j]} : ${D.esc(c.name)}</option>`).join('');
+  ia.value = pa && +pa < k ? pa : 0; ib.value = pb && +pb < k && pb !== ia.value ? pb : (k > 1 ? (+ia.value === 0 ? 1 : 0) : 0);
+  drawInteraction();
+  // résidus
+  if (fit.dfE > 0) { $('resBox').hidden = false; $('resid').innerHTML = D.svgScatter(fit.yhat.map((v, i) => ({ x: v, y: fit.res[i], label: `Essai ${idx[i]} : prédit ${D.fmt(v, 3)}, résidu ${D.fmt(fit.res[i], 3)}` })), 'Réponse prédite', 'Résidu', true);
+    $('obspred').innerHTML = D.svgScatter(fit.yhat.map((v, i) => ({ x: v, y: y[i], label: `Essai ${idx[i]} : observé ${D.fmt(y[i], 3)}, prédit ${D.fmt(v, 3)}` })), 'Réponse prédite', 'Réponse observée', false, true); }
+  else $('resBox').hidden = true;
+  // réglages
+  const ranges = F.map((_, j) => [Math.min(...X.map(x => x[j])), Math.max(...X.map(x => x[j]))]);
+  model.ranges = ranges;
+  if (setting.length !== k) setting = ranges.map(r => Math.max(r[0], Math.min(r[1], 0)));
+  $('sliders').innerHTML = F.map((c, j) => `<div class="doe-slider"><label for="s${j}" style="margin:0">${labels[j]} : ${D.esc(c.name)}</label><input id="s${j}" data-j="${j}" type="range" min="${ranges[j][0]}" max="${ranges[j][1]}" step="${c.cat ? 2 : (ranges[j][1] - ranges[j][0]) / 100 || 0.01}" value="${setting[j]}"/><span id="sv${j}"></span></div>`).join('');
+  const cx = $('cx'), cy = $('cy'), px = cx.value, py = cy.value, num = F.map((c, j) => j).filter(j => !F[j].cat && nLevels[j] >= 2);
+  cx.innerHTML = cy.innerHTML = num.map(j => `<option value="${j}">${labels[j]} : ${D.esc(F[j].name)}</option>`).join('');
+  $('isoWrap').hidden = num.length < 2;
+  if (num.length >= 2) { cx.value = num.includes(+px) && px !== '' ? px : num[0]; cy.value = num.includes(+py) && py !== '' && py !== cx.value ? py : num.find(j => j !== +cx.value); }
+  // point stationnaire
+  let st = '';
+  if (mode === 'quad') { const S = D.stationary(fit, k);
+    if (S) { const nat = S.eig.every(v => v < 0) ? 'un <strong>maximum</strong>' : S.eig.every(v => v > 0) ? 'un <strong>minimum</strong>' : 'un <strong>point col</strong> (selle)', inside = S.xs.every((v, j) => v >= ranges[j][0] - 1e-9 && v <= ranges[j][1] + 1e-9);
+      st = `<h3>Point stationnaire du modèle quadratique</h3><p>Le point où toutes les dérivées s’annulent est ${nat}, de réponse prédite ${D.fmt(S.y, 4)}, ${inside ? 'situé dans le domaine étudié' : '<strong>situé hors du domaine étudié</strong> : c’est une extrapolation'}.</p><div class="doe-scroll"><table class="doe-table"><tr><th>Facteur</th><th>x codé</th><th>Valeur naturelle</th></tr>${F.map((c, j) => `<tr><td>${labels[j]} : ${D.esc(c.name)}</td><td>${D.fmt(S.xs[j], 4)}</td><td>${fmtNat(c, S.xs[j])}</td></tr>`).join('')}</table></div><p class="doe-small">Valeurs propres de la matrice des termes du second degré : ${S.eig.map(v => D.fmt(v, 4)).join(' ; ')}. Toutes négatives : maximum ; toutes positives : minimum ; signes mélangés : col.</p>`;
+      model.stat = S; } }
+  $('station').innerHTML = st; if (!st) model.stat = null;
+  updateSetting();
+}
+function drawInteraction() {
+  if (!model) return; const { F, fit, labels, k } = model; const a = +$('ia').value, b = +$('ib').value;
+  if (k < 2 || a === b) { $('inter').innerHTML = '<p class="doe-small">Choisis deux facteurs différents.</p>'; return; }
+  const pr = (xa, xb) => { const x = Array(k).fill(0); x[a] = xa; x[b] = xb; return fit.predict(x).y; };
+  $('inter').innerHTML = D.svgInteraction([-1, 1], [String(fmtNat(F[a], -1)), String(fmtNat(F[a], 1))], [-1, 1].map(v => ({ name: `${labels[b]} = ${fmtNat(F[b], v)}`, ys: [pr(-1, v), pr(1, v)] })), `${labels[a]} : ${F[a].name}`, model.Rc.name);
+}
+$('ia').addEventListener('change', drawInteraction); $('ib').addEventListener('change', drawInteraction);
+$('sliders').addEventListener('input', e => { const j = +e.target.dataset.j; setting[j] = +e.target.value; updateSetting(); });
+['cx', 'cy'].forEach(id => $(id).addEventListener('change', drawContour));
+
+function updateSetting() {
+  if (!model) return; const { F, fit, labels } = model;
+  F.forEach((c, j) => { const sp = $('sv' + j); if (sp) sp.textContent = c.cat ? natural(c, setting[j]) : `${D.fmt(natural(c, setting[j]), 3)} (x = ${D.fmt(setting[j], 2)})`; });
+  const p = fit.predict(setting);
+  let h = `<div class="doe-metric">Réponse prédite<b>${D.fmt(p.y, 4)}</b></div>`;
+  if (Number.isFinite(p.se)) { const tc = D.tInv(0.05, fit.dfE); h += `<div class="doe-metric">IC 95 % de la moyenne<b>[${D.fmt(p.y - tc * p.se, 3)} ; ${D.fmt(p.y + tc * p.se, 3)}]</b></div>`; }
+  $('pred').innerHTML = h; drawContour();
+}
+function drawContour() {
+  if (!model || $('isoWrap').hidden) return; const { F, fit, labels, ranges, X, y, idx } = model; const a = +$('cx').value, b = +$('cy').value;
+  if (a === b) { $('contour').innerHTML = '<p class="doe-small">Choisis deux facteurs différents.</p>'; return; }
+  const f = (u, v) => { const x = setting.slice(); x[a] = u; x[b] = v; return fit.predict(x).y; };
+  const others = F.map((c, j) => j).filter(j => j !== a && j !== b);
+  const pts = X.map((x, i) => ({ x: x[a], y: x[b], label: `Essai ${idx[i]} : ${model.Rc.name} = ${D.fmt(y[i], 4)}` }));
+  let mark = null; if (model.stat) mark = { x: model.stat.xs[a], y: model.stat.xs[b], label: 'Point stationnaire' };
+  $('contour').innerHTML = D.svgContour({ f, xr: ranges[a], yr: ranges[b], xl: `${labels[a]} : ${F[a].name}`, yl: `${labels[b]} : ${F[b].name}`, xTick: v => D.fmt(natural(F[a], v), 3), yTick: v => D.fmt(natural(F[b], v), 3), pts, mark }) +
+    `<p class="doe-small">Réponse prédite « ${D.esc(model.Rc.name)} » (couleur foncée = valeur élevée). Cercles : essais réalisés. ${others.length ? 'Autres facteurs fixés au réglage ci-dessus : ' + others.map(j => `${labels[j]} = ${fmtNat(F[j], setting[j])}`).join(', ') + '.' : ''}</p>`;
+}
+$('goal').addEventListener('change', () => { $('targetBox').hidden = $('goal').value !== 'target'; });
+$('optim').onclick = () => {
+  if (!model) return; const { F, fit, ranges, k, labels } = model, goal = $('goal').value, tg = D.num($('target').value);
+  if (goal === 'target' && !Number.isFinite(tg)) { $('optOut').innerHTML = '<p class="doe-error">Indique une valeur cible.</p>'; return; }
+  const m = k <= 2 ? 101 : k === 3 ? 31 : k === 4 ? 15 : k === 5 ? 11 : 7, grids = ranges.map((r, j) => F[j].cat ? [-1, 1] : Array.from({ length: m }, (_, i) => r[0] + (r[1] - r[0]) * i / (m - 1)));
+  const score = v => goal === 'max' ? -v : goal === 'min' ? v : Math.abs(v - tg);
+  let best = null, cnt = 0; const x = Array(k).fill(0);
+  (function rec(j) { if (j === k) { const v = fit.predict(x).y, s = score(v); cnt++; if (!best || s < best.s) best = { s, v, x: x.slice() }; return; } for (const g of grids[j]) { x[j] = g; rec(j + 1); } })(0);
+  setting = best.x.slice(); F.forEach((_, j) => { const el = $('s' + j); if (el) el.value = setting[j]; }); updateSetting();
+  $('optOut').innerHTML = `<p>Meilleur réglage trouvé parmi ${cnt.toLocaleString('fr-FR')} points du domaine : réponse prédite <strong>${D.fmt(best.v, 4)}</strong>. Les curseurs ont été placés sur ce réglage.</p><div class="doe-scroll"><table class="doe-table"><tr><th>Facteur</th><th>x codé</th><th>Valeur naturelle</th></tr>${F.map((c, j) => `<tr><td>${labels[j]} : ${D.esc(c.name)}</td><td>${D.fmt(best.x[j], 3)}</td><td>${fmtNat(c, best.x[j])}</td></tr>`).join('')}</table></div><p class="doe-small">Recherche limitée au domaine expérimenté (pas d’extrapolation). À confirmer par des essais de vérification.</p>`;
+};
+
+/* ---------- Démarrage ---------- */
+let fromGen = null; try { fromGen = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+if (location.hash === '#depuis-generateur' && fromGen) {
+  cols = fromGen.cols.map(c => ({ name: c.name, role: c.role, center: c.center ?? 0, half: c.half ?? 1, values: c.values.map(v => v === '' ? '' : String(v).replace('.', ',')) }));
+  $('fromGen').hidden = false; $('mode').value = /Composite|Box/.test(fromGen.source || '') ? 'quad' : 'int2'; renderGrid(); schedule(0);
+} else $('ex1').onclick();
+})();
+</script></body></html>
